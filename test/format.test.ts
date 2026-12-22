@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderChanges, renderShow } from "../src/format.ts";
-import type { ChangePoint, Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
+import { renderChanges, renderLog, renderShow, time } from "../src/format.ts";
+import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts";
+import type { CommitRecord } from "../src/types.ts";
 
 test("changes notes several changes at once and an open after-stretch", () => {
   const threeChangesOpen: ChangePoint = {
@@ -85,7 +86,6 @@ test("changes notes several changes at once and an open after-stretch", () => {
   assert.equal(oneLines.some((line) => line.trimStart().startsWith("note")), false);
 });
 
-
 test("show says how many matched paths it omitted", () => {
   const sha = "a".repeat(40);
   const commit: CommitRecord = { v: 1, kind: "commit", at: "2026-12-02T09:00:00.000Z", sha, parents: [], files: [], aiTrailers: [] };
@@ -117,4 +117,36 @@ test("show labels a revert reference exactly once with or without a recorded com
     assert.deepEqual(references, ["  reverted by bbbbbbb (Git message reference only, patch unverified)"]);
     assert.equal(output.includes("no record"), !record);
   }
+});
+
+test("log distinguishes reused session IDs by short worktree identity", () => {
+  const event = {
+    v: 1, kind: "event", event: "SessionStart", agent: "codex",
+    session: "same-session-id",
+  } as const;
+  const legacyAt = "2026-12-02T08:00:00.000Z";
+  const firstAt = "2026-12-02T09:00:00.000Z";
+  const secondAt = "2026-12-02T10:00:00.000Z";
+  const ledger = buildLedger([
+    { ...event, at: legacyAt },
+    { ...event, at: firstAt, worktree: "a1b2c3d4e5f6", transcript: "/synthetic/first/session.jsonl" },
+    { ...event, at: secondAt, worktree: "f6e5d4c3b2a1", transcript: "/synthetic/second/session.jsonl" },
+  ]);
+  const output = renderLog(ledger, new Map(), 20);
+  const headings = output.split("\n").filter((line) => line.includes("  codex  same-ses"));
+  assert.deepEqual(headings, [
+    `${time(secondAt)}  codex  same-ses · tree f6e5d4c3`,
+    `${time(firstAt)}  codex  same-ses · tree a1b2c3d4`,
+    `${time(legacyAt)}  codex  same-ses`,
+  ]);
+  assert.doesNotMatch(output, /a1b2c3d4e5f6|f6e5d4c3b2a1|\/synthetic\//);
+});
+
+test("empty log suggests read-only diagnostics before installation", () => {
+  const emptyLedger: Ledger = { sessions: [], commits: [], links: [] };
+  const output = renderLog(emptyLedger, new Map(), 20);
+  assert.match(output, /rigdiff status/);
+  assert.match(output, /rigdiff snapshot` to preview setup fingerprints/);
+  assert.match(output, /rigdiff init\b/);
+  assert.doesNotMatch(output, /--write/);
 });

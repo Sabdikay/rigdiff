@@ -30,7 +30,7 @@ export function rigLine(session: Session): string {
 
 export function renderLog(ledger: Ledger, reverts: Map<string, string>, limit: number): string {
   if (!ledger.sessions.length) {
-    return "No sessions recorded yet. Run `rigdiff init --write`, then start a new agent session in this repository.";
+    return "No sessions recorded yet. Run `rigdiff status` to inspect your setup, `rigdiff snapshot` to preview setup fingerprints, or `rigdiff init` to preview hook installation.";
   }
   const lines = [
     `${plural(ledger.sessions.length, "session")}, ${plural(ledger.commits.length, "commit")} recorded (newest first)`,
@@ -39,7 +39,7 @@ export function renderLog(ledger: Ledger, reverts: Map<string, string>, limit: n
     "",
   ];
   for (const session of [...ledger.sessions].reverse().slice(0, limit)) {
-    lines.push(`${time(session.start)}  ${session.agent}  ${shortId(session.id)}`);
+    lines.push(`${time(session.start)}  ${session.agent}  ${shortId(session.id)}${session.worktree ? ` · tree ${shortId(session.worktree)}` : ""}`);
     lines.push(`  rig      ${rigLine(session)}`);
     lines.push(`  work     ${plural(session.prompts, "prompt")} · ${plural(session.files.size, "file")} edited`);
     const links = ledger.links.filter((link) => matchesSession(link, session));

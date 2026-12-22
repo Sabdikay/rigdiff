@@ -13,6 +13,7 @@ import { fingerprint } from "./setup.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
 import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
+import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
 const VERSION = "0.1.0";
@@ -28,7 +29,8 @@ Usage
   rigdiff init [--agent claude|codex|gemini|all] [--write]   Preview, or with --write install, hooks for this repository
   rigdiff uninstall [--write]                          Preview, or with --write remove, rigdiff's hooks
   rigdiff log [-n 20]                                  Recent sessions, their rig and possible commit links
-  rigdiff changes [--agent claude-code|codex]         Rig changes over time, with what followed each one
+  rigdiff changes [--agent claude|codex|gemini]       Rig changes over time, with what followed each one
+                                                       claude and claude-code select the same sessions
   rigdiff show <commit>                                Possible sessions for a commit, and whether it was reverted
   rigdiff sync                                         Read allowed local transcripts for metadata
   rigdiff status                                       Where the ledger is and which hooks are installed
@@ -45,9 +47,14 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function option(args: string[], name: string): string | undefined {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : undefined;
+function parseLogLimit(args: string[]): number {
+  if (!args.length) return 20;
+  const [flag, value = ""] = args;
+  const limit = Number(value);
+  if (args.length === 2 && flag === "-n" && /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) {
+    return limit;
+  }
+  fail("Usage: rigdiff log [-n <positive integer>]");
 }
 
 function openRepo(): Repo {
@@ -141,6 +148,18 @@ function writeOptions(command: "init" | "uninstall" | "purge", args: string[]) {
   return { write, agent: agent ?? "all" } as const;
 }
 
+// Reject a bad filter before opening a repository, so it never reads as an empty history.
+function changesAgent(args: string[]): AgentName | undefined {
+  if (!args.length) return undefined;
+  const [flag, value, ...extra] = args;
+  if (flag === "--agent" && !extra.length) {
+    if (value === "claude" || value === "claude-code") return "claude-code";
+    if (value === "codex") return "codex";
+    if (value === "gemini" || value === "gemini-cli") return "gemini-cli";
+  }
+  fail("Usage: rigdiff changes [--agent claude|claude-code|codex|gemini|gemini-cli]");
+}
+
 function main(args: string[]): void {
   const [command, ...rest] = args;
   if ((command === "enable" || command === "disable" || command === "sync") && rest.length) {
@@ -206,16 +225,16 @@ function main(args: string[]): void {
       return;
     }
     case "log": {
+      const limit = parseLogLimit(rest);
       const repo = openRepo();
-      const limit = Number(option(rest, "-n") ?? 20);
       const ledger = loadLedger(repo);
-      process.stdout.write(`${renderLog(ledger, loadReverts(repo, ledger), Number.isFinite(limit) ? limit : 20)}\n`);
+      process.stdout.write(`${renderLog(ledger, loadReverts(repo, ledger), limit)}\n`);
       return;
     }
     case "changes": {
+      const agent = changesAgent(rest);
       const repo = openRepo();
       const ledger = loadLedger(repo);
-      const agent = option(rest, "--agent");
       const points = changePoints(ledger, loadReverts(repo, ledger)).filter((point) => !agent || point.agent === agent);
       const sessions = ledger.sessions.filter((session) => !agent || session.agent === agent).length;
       process.stdout.write(`${renderChanges(points, sessions)}\n`);
