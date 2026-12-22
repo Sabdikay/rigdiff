@@ -30,7 +30,7 @@ export function rigLine(session: Session): string {
 
 export function renderLog(ledger: Ledger, reverts: Map<string, string>, limit: number): string {
   if (!ledger.sessions.length) {
-    return "No sessions recorded yet. Run `rigdiff init --write`, then start a new agent session in this repository.";
+    return "No sessions recorded yet. Run `rigdiff status` to inspect your setup, `rigdiff snapshot` for a hook-free baseline, or `rigdiff init` to preview hook installation.";
   }
   const lines = [
     `${plural(ledger.sessions.length, "session")}, ${plural(ledger.commits.length, "commit")} recorded (newest first)`,

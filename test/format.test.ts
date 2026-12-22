@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderChanges, renderShow } from "../src/format.ts";
+import { renderChanges, renderLog, renderShow } from "../src/format.ts";
 import type { ChangePoint, Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
 
 test("changes notes several changes at once and an open after-stretch", () => {
@@ -105,4 +105,13 @@ test("show says how many matched paths it omitted", () => {
   assert.ok(six.includes("… and 3 more)"));
   assert.equal(six.includes("d.ts"), false);
   assert.ok(show(["a.ts", "b.ts", "c.ts", "d.ts"], "weak").includes("weak: nearby activity only"));
+});
+
+test("empty log suggests read-only diagnostics before installation", () => {
+  const emptyLedger: Ledger = { sessions: [], commits: [], links: [] };
+  const output = renderLog(emptyLedger, new Map(), 20);
+  assert.match(output, /rigdiff status/);
+  assert.match(output, /rigdiff snapshot/);
+  assert.match(output, /rigdiff init\b/);
+  assert.doesNotMatch(output, /--write/);
 });
