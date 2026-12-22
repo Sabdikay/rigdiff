@@ -46,3 +46,22 @@ test("ledger refuses linked files and skips torn lines", (t) => {
   append(repo, event);
   assert.equal(readRecords(repo).length, 1);
 });
+
+test("append isolates incomplete tails and ignores invalid version-one rows", t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ledger-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = { top: dir, common: dir, dir };
+  const file = eventsFile(repo);
+  const invalid = [{ ...event, files: [42] }, { ...event, setup: ["bad"] },
+    { ...event, kind: "commit" }, { ...event, kind: "resolved" }];
+  writeFileSync(file, invalid.map(x => JSON.stringify(x)).join("\n") + '\n{"v":1');
+  assert.equal(append(repo, event), true);
+  assert.equal(readRecords(repo).length, 1);
+  writeFileSync(file, JSON.stringify(event));
+  assert.equal(append(repo, event), true);
+  assert.equal(readRecords(repo).length, 2);
+  control(repo, "disable");
+  assert.equal(append(repo, event), false);
+  truncateSync(file, LIMIT + 1);
+  assert.throws(() => readRecords(repo), /size limit/);
+});

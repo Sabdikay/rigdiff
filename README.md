@@ -27,7 +27,19 @@ npm run demo
 
 In the demo, the model label stays the same. Reported effort drops from high to medium, `AGENTS.md` changes and a later commit reverts the second change to the code. Which setup change mattered? The history alone cannot tell you.
 
-[See the demo source](scripts/demo.mjs) · [How matching works](docs/DESIGN.md) · [Use in another repo](docs/ADOPTION.md)
+[Terminal replay](docs/rigdiff.cast) · [See the demo source](scripts/demo.mjs) · [How matching works](docs/DESIGN.md) · [Use in another repo](docs/ADOPTION.md)
+
+## Install from a reviewed checkout
+
+For a standalone command on macOS or Linux, start in a clean checkout with Git, npm and Node.js 22.18+. This builds and tests a local archive. It does not require an npm release.
+
+```sh
+npm ci --ignore-scripts && npm run check &&
+  npm install --global --prefix "$HOME/.local" --offline --ignore-scripts "./$(npm pack --silent --ignore-scripts)"
+"$HOME/.local/bin/rigdiff" --version
+```
+
+Add `$HOME/.local/bin` to your PATH to run `rigdiff` anywhere. Prefer a [project dependency](docs/ADOPTION.md#optional-local-development-dependency)? Use a stable archive path. Before removing or moving a CLI, uninstall its hooks in each worktree. Remove this installation with `npm uninstall --global --prefix "$HOME/.local" rigdiff`.
 
 ## Turn a difference into a test
 
@@ -79,7 +91,7 @@ Read `changes`, `unknown` and `next`. Add `--plan` for field-specific checks in 
 
 ## Optional session recording
 
-Preview the changes first. Select `claude`, `codex` or `all`. Installing hooks changes local settings and Git exclusions. Take a private backup of any settings you need to restore byte for byte.
+Preview the changes first. Without a selector, `init` targets Claude Code and Codex. Select `claude`, `codex` or `gemini` individually. For compatibility, `--agent all` still targets Claude Code and Codex. Experimental Gemini CLI hooks require a separate `--agent gemini`. Installing hooks changes local settings and Git exclusions. Take a private backup of any settings you need to restore byte for byte.
 
 ```sh
 node "$RIGDIFF" init --agent claude
@@ -101,6 +113,12 @@ Start a new Claude Code session. For Codex, review the commands in `/hooks` and 
 
 **Storage and cost.** Hooks append metadata under the Git common directory. New event writes stop at 32 MiB. No transcript sync runs automatically. Hooks return no context to the model. Running a command through a coding agent may use tokens for the request and its output. [What is stored and how to remove it](docs/PRIVACY.md).
 
+### Gemini CLI · experimental
+
+Preview with `rigdiff init --agent gemini`. In a trusted test project, add `--write` after reviewing the commands. Start a new session, edit a disposable file and check `rigdiff status` and `rigdiff changes --agent gemini-cli`.
+
+The adapter uses [Gemini CLI project hooks](https://geminicli.com/docs/hooks/reference/) for session starts, turn counts and reported writes through `write_file` and `replace`. Tests use simulated hook messages. Live compatibility still needs verification. Model, effort, version and transcript data remain unknown. Share the CLI version and which events appeared, without raw payloads.
+
 ## What the evidence means
 
 File overlap within 30 minutes suggests a possible connection. Humans can edit the same file. Counts omit ambiguous, time-only and mixed sessions. Revert references come from Git messages in recent reachable history. They cannot establish why work changed.
@@ -109,7 +127,7 @@ File overlap within 30 minutes suggests a possible connection. Humans can edit t
 
 ## Help improve the evidence
 
-**Did rigdiff help you track down a change?** Choose **☆ Star** at the top right of [the GitHub page](https://github.com/Sabdikay/rigdiff#top) to save it. A [short, sanitized report](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) about what you tried helps us decide what to build next.
+**rigdiff help you track down a change?** Choose **☆ Star** at the top right of [the GitHub page](https://github.com/Sabdikay/rigdiff#top) to save it. A [short, sanitized report](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) about what you tried helps us decide what to build next.
 
 **New here?** Pick one synthetic test. No Claude Code or Codex account is needed for these [starter tasks](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20comments%3A0). Check for a linked PR before starting.
 

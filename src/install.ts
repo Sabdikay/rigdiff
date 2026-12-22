@@ -13,7 +13,7 @@ import path from "node:path";
 import type { Repo } from "./store.ts";
 import { git, realpath, tryGit } from "./util.ts";
 
-export type HookTarget = "claude" | "codex" | "git";
+export type HookTarget = "claude" | "codex" | "gemini" | "git";
 
 interface HookHandler {
   type?: string;
@@ -48,6 +48,10 @@ export const CODEX_EVENTS: readonly [string, string?][] = [
   ["SessionEnd"],
 ];
 
+export const GEMINI_EVENTS: readonly [string, string?][] = [
+  ["SessionStart"], ["BeforeAgent"], ["AfterTool", "^(write_file|replace)$"],
+];
+
 const MARKER = "RIGDIFF_HOOK=1 ";
 const GIT_HOOK_HEADER = "# Installed by rigdiff.";
 
@@ -80,7 +84,7 @@ export function withHooks(
     const groups = (hooks[event] ??= []);
     if (!Array.isArray(groups)) throw new Error(`hooks.${event} is not a list`);
     if (groups.some((group) => group.hooks?.some((h) => owned(h, command)))) continue;
-    const timeout = target === "codex" && event === "SessionEnd" ? 3 : 10;
+    const timeout = target === "gemini" ? 10000 : target === "codex" && event === "SessionEnd" ? 3 : 10;
     const group: HookGroup = { hooks: [{ type: "command", command, timeout }] };
     if (matcher) group.matcher = matcher;
     groups.push(group);
@@ -106,6 +110,7 @@ export function withoutHooks(config: HookFile, target: HookTarget, command = hoo
     if (kept.length) next.hooks![event] = kept;
     else delete next.hooks![event];
   }
+  if (removed.length && next.hooks && !Object.keys(next.hooks).length) delete next.hooks;
   return { config: next, removed };
 }
 
@@ -294,7 +299,7 @@ function gitStep(repo: Repo, command: string, remove = false): Step {
   };
 }
 
-export function planInstall(repo: Repo, agents: ("claude" | "codex")[], script?: string): Step[] {
+export function planInstall(repo: Repo, agents: ("claude" | "codex" | "gemini")[], script?: string): Step[] {
   const steps: Step[] = [];
   if (agents.includes("claude")) {
     steps.push(
@@ -322,6 +327,11 @@ export function planInstall(repo: Repo, agents: ("claude" | "codex")[], script?:
       ),
     );
   }
+  if (agents.includes("gemini")) {
+    steps.push(settingsStep(repo, "Gemini CLI", path.join(repo.top, ".gemini", "settings.json"),
+      "gemini", GEMINI_EVENTS, hookCommand("gemini", script),
+      "Experimental. Review project hooks before trusting this directory in Gemini CLI."));
+  }
   steps.push(gitStep(repo, hookCommand("git", script)));
   return steps;
 }
@@ -330,6 +340,7 @@ export function planUninstall(repo: Repo, script?: string): Step[] {
   const steps: Step[] = [];
   const files: [string, string, HookTarget][] = [
     ["Claude Code", path.join(repo.top, ".claude", "settings.local.json"), "claude"],
+    ["Gemini CLI", path.join(repo.top, ".gemini", "settings.json"), "gemini"],
     ["Codex", path.join(repo.top, ".codex", "hooks.json"), "codex"],
   ];
   for (const [label, file, target] of files) {
@@ -375,6 +386,7 @@ export function installState(repo: Repo, script?: string): Record<string, boolea
   const gitHook = path.join(repo.common, "hooks", "post-commit");
   return {
     "claude-code": has(path.join(repo.top, ".claude", "settings.local.json"), "claude"),
+    "gemini-cli": has(path.join(repo.top, ".gemini", "settings.json"), "gemini"),
     codex: has(path.join(repo.top, ".codex", "hooks.json"), "codex"),
     "git post-commit": defaultHooks(repo) && safePath(gitHook) && existsSync(gitHook) &&
       readFileSync(gitHook, "utf8").includes(hookCommand("git", script).slice(MARKER.length)),

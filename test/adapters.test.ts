@@ -142,3 +142,11 @@ test("Git paths preserve Unicode, spaces and embedded delimiters", () => {
   assert.ok(repo);
   assert.deepEqual(headCommit(repo)?.files.sort(), files.sort());
 });
+
+test("read-only Claude tools do not create edit evidence", () => {
+  for (const tool_name of ["Read", "Unrecognized", "Edit"]) {
+    const event = fromClaude({ session_id: "s", hook_event_name: "PostToolUse", tool_name,
+      tool_input: { file_path: "x.ts" } }, context);
+    assert.deepEqual(event?.files, tool_name === "Edit" ? ["x.ts"] : undefined);
+  }
+});

@@ -218,11 +218,11 @@ test("init previews, installs, stays idempotent and uninstalls", () => {
   box.commit("Second", "2026-12-01T09:00:00Z", { "src/x.ts": "x\n" });
   const status = box.run(["status"]);
   assert.match(status.stdout, /0 hook events, 0 transcript reads, 1 commit\n/);
-  assert.match(status.stdout, /claude-code installed · codex installed · git post-commit installed/);
+  assert.match(status.stdout, /claude-code installed · gemini-cli not installed · codex installed · git post-commit installed/);
 
   const removed = box.run(["uninstall", "--write"]);
   assert.equal(removed.status, 0, removed.stderr);
-  assert.match(box.run(["status"]).stdout, /claude-code not installed · codex not installed · git post-commit not installed/);
+  assert.match(box.run(["status"]).stdout, /claude-code not installed · gemini-cli not installed · codex not installed · git post-commit not installed/);
 });
 
 test("hooks stay silent and succeed outside a repository or on bad input", () => {
@@ -325,4 +325,61 @@ test("invalid write requests cannot alter hooks or recording state", (t) => {
   reject("enable", "--dry-run");
   reject("purge", "--write", "--unexpected");
   assert.match(box.run(["privacy"]).stdout, /Recording paused/);
+});
+
+test("Gemini CLI opt-in installs, captures successful writes only and uninstalls", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const file = path.join(box.repo, ".gemini", "settings.json");
+  assert.doesNotMatch(box.run(["init", "--agent", "all"]).stdout, /Gemini CLI/);
+  assert.match(box.run(["init", "--agent", "gemini"]).stdout, /Gemini CLI/);
+  assert.equal(existsSync(file), false);
+  mkdirSync(path.dirname(file));
+  writeFileSync(file, JSON.stringify({ theme: "private-marker" }));
+  assert.equal(box.run(["init", "--agent", "gemini", "--write"]).status, 0);
+  const settings = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(settings.hooks.AfterTool[0].matcher, "^(write_file|replace)$");
+  assert.equal(settings.hooks.AfterTool[0].hooks[0].timeout, 10000);
+  assert.equal(existsSync(path.join(box.repo, ".codex")), false);
+  const send = (hook_event_name: string, extra = {}) => {
+    const input = JSON.stringify({ hook_event_name, session_id: "g1", cwd: box.repo,
+      transcript_path: "/private-marker", prompt: "private-marker", ...extra });
+    const result = box.run(["hook", "gemini"], { input });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "{}\n");
+    assert.equal(result.stderr, "");
+  };
+  send("SessionStart");
+  send("BeforeAgent");
+  const tool = { tool_name: "write_file", tool_input: { file_path: "file.ts", content: "private-marker" },
+    tool_response: { llmContent: "private-marker" } };
+  send("AfterTool", tool);
+  send("AfterTool", { ...tool, tool_name: "replace" });
+  send("AfterTool", { ...tool, tool_name: "read_file" });
+  send("AfterTool", { ...tool, tool_response: { error: "failed" } });
+  send("AfterTool", { ...tool, tool_response: {} });
+  send("AfterTool", { ...tool, tool_input: { file_path: "../outside" } });
+  const raw = readFileSync(path.join(box.repo, ".git/rigdiff/events.jsonl"), "utf8");
+  assert.doesNotMatch(raw, /private-marker|outside|read_file|transcript/);
+  const rows = raw.trim().split("\n").map(line => JSON.parse(line));
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows[2].files, ["file.ts"]);
+  assert.match(rows[0].setup[".gemini/settings.json"], /^[a-f0-9]{16}$/);
+  assert.match(box.run(["log"]).stdout, /1 prompt/);
+  assert.equal(box.run(["changes", "--agent", "gemini-cli"]).status, 0);
+  assert.match(box.run(["status"]).stdout, /gemini-cli installed/);
+  assert.equal(box.run(["uninstall", "--write"]).status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { theme: "private-marker" });
+});
+
+test("a payload pointing outside the hook worktree cannot redirect recording", t => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const other = path.join(box.root, "other");
+  box.git(["init", "-q", other]);
+  for (const agent of ["gemini", "claude", "codex"]) {
+    const input = JSON.stringify({ cwd: other, hook_event_name: "SessionStart", session_id: "cross" });
+    assert.equal(box.run(["hook", agent], { input }).status, 0);
+  }
+  for (const dir of [other, box.repo]) assert.equal(existsSync(path.join(dir, ".git", "rigdiff")), false);
 });

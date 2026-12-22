@@ -1,6 +1,6 @@
 {
   "name": "rigdiff",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "A local change-history debugger for AI coding agents: what changed in my setup, and what happened afterwards?",
   "license": "Apache-2.0",
   "private": true,
@@ -27,13 +27,15 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm test && npm run build && node scripts/check-package.mjs",
     "rigdiff": "node src/cli.ts",
     "demo": "node scripts/demo.mjs"
   },
   "keywords": [
     "ai",
     "coding-agents",
+    "gemini-cli",
+    "configuration-drift",
     "claude-code",
     "codex",
     "provenance",

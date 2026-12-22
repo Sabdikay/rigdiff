@@ -3,6 +3,7 @@ import type { LedgerRecord } from "./types.ts";
 
 const CHECKS: Record<string, string> = {
   "claude-code": "installed but nothing recorded yet. Hooks load when a new Claude Code session starts in this repository.",
+  "gemini-cli": "installed but nothing recorded yet. Review project hooks in a trusted Gemini CLI workspace.",
   codex: "installed but nothing recorded yet. Codex runs new hooks only after you review and trust them with /hooks.",
   "git post-commit": "installed but no commit recorded yet. Make a commit to test it.",
 };

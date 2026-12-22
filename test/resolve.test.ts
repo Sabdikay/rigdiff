@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { truncateSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { resolveTranscript, syncRepo } from "../src/resolve.ts";
+import { LIMIT, eventsFile } from "../src/store.ts";
 import type { EventRecord } from "../src/types.ts";
 
 test("repeated settings preserve the latest value", () => {
@@ -44,6 +45,8 @@ test("sync limits paths and line sizes, preserves agent and worktree identity, a
   const result = syncRepo(repo, records, env);
   assert.deepEqual(result.map(r => [r.worktree, r.versions]), [["x", ["1", "2"]], ["y", ["3"]], ["x", ["4"]]]);
   assert.deepEqual(syncRepo(repo, [...records, ...result], env), []);
+  truncateSync(eventsFile(repo), LIMIT - 1);
+  assert.deepEqual(syncRepo(repo, records, env), []);
 });
 
 test("sync skips a transcript with excessive distinct labels", (t) => {

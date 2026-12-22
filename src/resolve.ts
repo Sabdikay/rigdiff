@@ -177,8 +177,7 @@ export function syncRepo(repo: Repo, records: LedgerRecord[], env = process.env)
     } finally {
       if (fd !== undefined) closeSync(fd);
     }
-    append(repo, entry);
-    written.push(entry);
+    if (append(repo, entry)) written.push(entry);
   }
   return written;
 }

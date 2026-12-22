@@ -46,6 +46,7 @@ export function fromClaude(payload: Record<string, unknown>, context: AdapterCon
     case "PostToolUse": {
       const tool = scalar(payload.tool_name, 80);
       if (tool) entry.tool = tool;
+      if (!tool || !["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool)) break;
       const input = record(payload.tool_input);
       const response = record(payload.tool_response);
       const candidates = [

@@ -65,7 +65,7 @@ test("arbitrary install directory, mixed handlers, private settings and modified
   mkdirSync(path.dirname(settings));
   writeFileSync(settings, '{"env":{"EXAMPLE":"dummy"}}');
   apply(install());
-  assert.deepEqual(Object.values(installState(repo, cli)), [true, true, true]);
+  assert.deepEqual(Object.values(installState(repo, cli)), [true, false, true, true]);
   assert.deepEqual(install().map((s) => s.action), ["skip", "skip", "skip"]);
   assert.equal(existsSync(settings + ".rigdiff-backup"), false);
   const config = JSON.parse(readFileSync(settings, "utf8"));

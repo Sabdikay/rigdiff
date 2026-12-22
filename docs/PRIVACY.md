@@ -26,7 +26,7 @@ Run `rigdiff privacy` or `rigdiff status` with the same CLI you installed. The G
 | `snapshots/<name>.json` | Up to 32 named baselines, separate from the event limit. Shared between worktrees. |
 | `full`, `paused`, `writer.lock/` | Recording state and short-lived write lock. |
 
-A synthetic test with 20 session starts and 980 single-file Claude edits used 223,340 bytes. This example used short paths, no transcripts and no commits. Real sizes depend on paths, metadata and commit size. Existing oversized ledgers are left alone. Busy or interrupted writers can lose individual events. If a crash leaves an empty writer.lock directory, stop writers first and remove only that empty directory.
+A synthetic test with 20 session starts and 980 single-file Claude edits used 223,340 bytes. This example used short paths, no transcripts and no commits. Real sizes depend on paths, metadata and commit size. Reports refuse oversized event logs. An interrupted final row is isolated on the next append. Malformed rows are skipped. Busy or interrupted writers can lose individual events. If a crash leaves an empty writer.lock directory, stop writers first and remove only that empty directory.
 
 1. `disable` pauses automatic recording and sync across worktrees. Explicit snapshot saves are still available. `enable` resumes unless full.
 2. `uninstall` previews changes. `uninstall --write` removes recognized agent handlers in the current worktree and an unchanged managed Git hook shared by all worktrees. Repeat for other worktrees with agent handlers. Inspect refused or hand-edited hooks manually.
@@ -44,12 +44,14 @@ Hook input may contain prompts, source, patches and responses. The process parse
 
 ## Files read
 
-Project root: `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`.
+Project root: `AGENTS.md`, `GEMINI.md`, `.gemini/settings.json`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`.
 
 Claude configuration home: `settings.json`, `CLAUDE.md`. Codex home: `config.toml`, `AGENTS.md`, `hooks.json`. Defaults are `~/.claude` and `~/.codex`. The process uses HOME, CLAUDE_CONFIG_DIR and CODEX_HOME for discovery. It does not dump the environment. Selected settings files can contain credentials. Fingerprinting reads their bytes locally. Files above 2,000,000 bytes, linked or unreadable inputs are unavailable. Missing files are distinct.
 
 Only explicit sync processes reported absolute JSONL paths under Claude's projects or Codex's sessions and archived_sessions. It checks for links and regular files. It parses complete supported lines in memory, including unrelated fields, and retains selected metadata. Files over 300 MiB, lines over 2 MiB and excessive distinct label sets can be skipped. Formats are internal and may change. Missing metadata stays unknown.
 
 ## Installation artifacts
+
+Gemini CLI hooks return an empty JSON object. The project fingerprints above are included even without installing Gemini hooks. Gemini home settings and transcripts are excluded. Only explicit `init --agent gemini --write` installs Gemini hooks in untracked `.gemini/settings.json`.
 
 Installation may rewrite untracked `.claude/settings.local.json` and `.codex/hooks.json`, add local entries to Git's info/exclude and create hooks/post-commit. Agent commands contain absolute local paths. Settings are serialized as JSON using a temporary private file in the common Git directory. A crash can leave a temporary file. No new persistent backup is created. Existing `.rigdiff-backup` files from earlier versions can contain complete settings. Review those separately. Uninstall leaves JSON files, formatting changes, exclusion entries and old backups. Git ignore rules do not prevent force-adding files.
