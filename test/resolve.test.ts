@@ -63,3 +63,29 @@ test("sync skips a transcript with excessive distinct labels", (t) => {
   };
   assert.deepEqual(syncRepo(repo, [event], env), []);
 });
+
+test("sync handles LF and CRLF transcripts with an unterminated final record equally", (t) => {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rig-crlf-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = { top: root, common: root, dir: path.join(root, "rigdiff") };
+  const env = { HOME: root, CLAUDE_CONFIG_DIR: path.join(root, "claude") };
+  const projects = path.join(env.CLAUDE_CONFIG_DIR, "projects");
+  mkdirSync(projects, { recursive: true });
+  const lines = [
+    JSON.stringify({ version: "1.0", message: "private-marker-1" }),
+    JSON.stringify({ version: "2.0", message: "private-marker-2" }),
+  ];
+  const lf = path.join(projects, "lf.jsonl");
+  const crlf = path.join(projects, "crlf.jsonl");
+  writeFileSync(lf, lines.join("\n"));
+  writeFileSync(crlf, lines.join("\r\n"));
+  const mkEvent = (transcript: string): EventRecord => ({
+    v: 1, kind: "event", at: "2026-01-01T00:00:00Z", session: "s", event: "SessionStart", agent: "claude-code", transcript,
+  });
+  const lfResult = syncRepo(repo, [mkEvent(lf)], env);
+  const crlfResult = syncRepo(repo, [mkEvent(crlf)], env);
+  assert.deepEqual(lfResult.map(r => r.versions), [["1.0", "2.0"]]);
+  assert.deepEqual(crlfResult.map(r => r.versions), lfResult.map(r => r.versions));
+  assert.doesNotMatch(JSON.stringify(lfResult), /private-marker/);
+  assert.doesNotMatch(JSON.stringify(crlfResult), /private-marker/);
+});
