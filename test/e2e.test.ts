@@ -314,3 +314,39 @@ test("invalid write requests cannot alter hooks or recording state", (t) => {
   reject("purge", "--write", "--unexpected");
   assert.match(box.run(["privacy"]).stdout, /Recording paused/);
 });
+
+test("changes filters by agent and rejects invalid filters before reading history", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const start = (agent: "claude" | "codex", at: string, session_id: string, settings: Record<string, unknown>) =>
+    box.hook(agent, at, { hook_event_name: "SessionStart", session_id, ...settings });
+  start("claude", "2026-01-01T10:00:00Z", "claude-1", { effort: { level: "high" } });
+  start("claude", "2026-01-01T11:00:00Z", "claude-2", { effort: { level: "medium" } });
+  start("codex", "2026-01-01T12:00:00Z", "codex-1", { model: "gpt-synthetic" });
+  const changes = (...args: string[]) => {
+    const result = box.run(["changes", ...args]);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const claude = changes("--agent", "claude");
+  assert.match(claude, /session claude-2/);
+  assert.match(claude, /high → medium/);
+  assert.match(claude, /Only 2 sessions/);
+  assert.equal(changes("--agent", "claude-code"), claude);
+  assert.match(changes(), /high → medium[\s\S]*Only 3 sessions/);
+  const codex = changes("--agent", "codex");
+  assert.match(codex, /No changes yet/);
+  assert.doesNotMatch(codex, /claude/);
+
+  // An unreadable ledger shows that a bad filter is refused before history is opened.
+  const events = path.join(box.repo, ".git", "rigdiff", "events.jsonl");
+  rmSync(events);
+  mkdirSync(events);
+  assert.match(box.run(["changes"]).stderr, /Expected a private regular file/);
+  for (const args of [["--agent"], ["--agent", ""], ["--agent", "cluade"], ["--agent=claude"], ["--agent", "claude", "--agent", "codex"]]) {
+    const result = box.run(["changes", ...args]);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.match(result.stderr, /Usage: rigdiff changes/);
+    assert.equal(result.stdout, "");
+  }
+});

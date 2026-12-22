@@ -12,6 +12,7 @@ import { fingerprint } from "./setup.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
 import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
+import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
 const VERSION = "0.0.1";
@@ -27,7 +28,8 @@ Usage
   rigdiff init [--agent claude|codex|all] [--write]   Preview, or with --write install, hooks for this repository
   rigdiff uninstall [--write]                          Preview, or with --write remove, rigdiff's hooks
   rigdiff log [-n 20]                                  Recent sessions, their rig and possible commit links
-  rigdiff changes [--agent claude-code|codex]         Rig changes over time, with what followed each one
+  rigdiff changes [--agent claude|codex]              Rig changes over time, with what followed each one
+                                                       claude and claude-code select the same sessions
   rigdiff show <commit>                                Possible sessions for a commit, and whether it was reverted
   rigdiff sync                                         Read allowed local transcripts for metadata
   rigdiff status                                       Where the ledger is and which hooks are installed
@@ -132,6 +134,17 @@ function writeOptions(command: "init" | "uninstall" | "purge", args: string[]) {
   return { write, agent: agent ?? "all" } as const;
 }
 
+// Reject a bad filter before opening a repository, so it never reads as an empty history.
+function changesAgent(args: string[]): AgentName | undefined {
+  if (!args.length) return undefined;
+  const [flag, value, ...extra] = args;
+  if (flag === "--agent" && !extra.length) {
+    if (value === "claude" || value === "claude-code") return "claude-code";
+    if (value === "codex") return "codex";
+  }
+  fail("Usage: rigdiff changes [--agent claude|claude-code|codex]");
+}
+
 function main(args: string[]): void {
   const [command, ...rest] = args;
   if ((command === "enable" || command === "disable" || command === "sync") && rest.length) {
@@ -203,9 +216,9 @@ function main(args: string[]): void {
       return;
     }
     case "changes": {
+      const agent = changesAgent(rest);
       const repo = openRepo();
       const ledger = loadLedger(repo);
-      const agent = option(rest, "--agent");
       const points = changePoints(ledger, loadReverts(repo)).filter((point) => !agent || point.agent === agent);
       const sessions = ledger.sessions.filter((session) => !agent || session.agent === agent).length;
       process.stdout.write(`${renderChanges(points, sessions)}\n`);
