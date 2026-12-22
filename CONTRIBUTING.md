@@ -4,6 +4,8 @@ Help a developer answer one question more accurately. A short reproduction of a 
 
 [Find a first issue](https://github.com/Sabdikay/rigdiff/contribute) · [Report a bug](https://github.com/Sabdikay/rigdiff/issues/new?template=bug_report.yml) · [Describe an agent behavior change](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) · [Report privately](SECURITY.md)
 
+Please read the [code of conduct](CODE_OF_CONDUCT.md) and [responsible use guide](docs/USAGE.md). Submit only material you have permission to share.
+
 ## Run the project
 
 Use Git and Node.js 22.18 or newer. From your checkout, run these commands. The tests and demo use synthetic events and disposable repositories. You need no agent account, API key or hook installation.
