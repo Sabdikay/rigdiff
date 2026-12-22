@@ -206,6 +206,7 @@ test("init previews, installs, stays idempotent and uninstalls", () => {
   const install = box.run(["init", "--write"]);
   assert.equal(install.status, 0, install.stderr);
   const claude = JSON.parse(readFileSync(path.join(box.repo, ".claude", "settings.local.json"), "utf8"));
+  assert.equal(claude.hooks.PostToolUse[0].matcher, "Write|Edit|MultiEdit|NotebookEdit");
   assert.match(claude.hooks.SessionStart[0].hooks[0].command, /cli\.ts" hook claude$/);
   const codex = JSON.parse(readFileSync(path.join(box.repo, ".codex", "hooks.json"), "utf8"));
   assert.equal(codex.hooks.PostToolUse[0].matcher, "apply_patch");
@@ -382,4 +383,20 @@ test("a payload pointing outside the hook worktree cannot redirect recording", t
     assert.equal(box.run(["hook", agent], { input }).status, 0);
   }
   for (const dir of [other, box.repo]) assert.equal(existsSync(path.join(dir, ".git", "rigdiff")), false);
+});
+
+test("reports skip malformed rows between valid neighbors without echoing their contents", t => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const at = "2026-12-01T10:00:00Z";
+  box.hook("claude", at, { session_id: "first", hook_event_name: "SessionStart", model: "alpha" });
+  const file = path.join(box.repo, ".git/rigdiff/events.jsonl");
+  const invalid = { v: 1, kind: "commit", sha: "private-marker", at, files: 1 };
+  writeFileSync(file, JSON.stringify(invalid) + "\n", { flag: "a" });
+  box.hook("claude", at, { session_id: "second", hook_event_name: "SessionStart", model: "beta" });
+  const report = box.run(["log"]);
+  assert.equal(report.status, 0);
+  assert.match(report.stdout, /alpha/);
+  assert.match(report.stdout, /beta/);
+  assert.doesNotMatch(report.stdout + report.stderr, /private-marker/);
 });

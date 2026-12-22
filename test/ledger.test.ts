@@ -225,10 +225,15 @@ test("the same commit in two trees cannot identify a unique session", () => {
     event(worktree, at, { worktree, files: ["x"] }),
     { ...commit("1234567", at, ["x"]), worktree },
   ]);
-  const ledger = buildLedger([...records, commit("7654321", at, ["x"])]);
-  assert.equal(ledger.commits.length, 2);
-  assert.deepEqual(ledger.links.filter(l => l.sha === "1234567").map(l => l.strength), ["ambiguous", "ambiguous"]);
-  assert.ok(!ledger.links.some(l => l.strength === "strong"));
+  for (const order of [records, [...records.slice(2), ...records.slice(0, 2)]]) {
+    const ledger = buildLedger([...order, ...order.filter(r => r.kind === "commit"),
+      commit("7654321", at, ["x"])]);
+    assert.equal(ledger.commits.length, 2);
+    const matches = ledger.links.filter(l => l.sha === "1234567");
+    assert.deepEqual(matches.map(l => l.strength), ["ambiguous", "ambiguous"]);
+    assert.ok(matches.every(l => l.session === l.worktree));
+    assert.ok(!ledger.links.some(l => l.strength === "strong"));
+  }
 });
 
 test("only unambiguous revert prefixes count, and exact references win", () => {

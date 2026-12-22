@@ -23,6 +23,9 @@ try {
   run("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--save-dev", join(root, file)]);
   const cli = join(project, "node_modules", ".bin", "rigdiff");
   assert.equal(run(cli, ["--version"], root), pkg.version);
+  assert.match(run(cli, ["--help"], root), /rigdiff snapshot/);
+  assert.match(run(cli, ["snapshot", "--json"]), /AGENTS\.md/);
+  assert.ok(!existsSync(join(project, ".git", "rigdiff")));
   run(cli, ["snapshot", "--name", "before"]);
   writeFileSync(join(project, "AGENTS.md"), "Run tests.\n");
   const plan = JSON.parse(run(cli, ["compare", "before", "current", "--plan", "--json"]));
