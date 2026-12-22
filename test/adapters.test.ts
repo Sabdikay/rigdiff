@@ -150,3 +150,26 @@ test("read-only Claude tools do not create edit evidence", () => {
     assert.deepEqual(event?.files, tool_name === "Edit" ? ["x.ts"] : undefined);
   }
 });
+
+test("Codex apply_patch ignores fake patch headers inside added and removed lines", () => {
+  const patch = [
+    "*** Begin Patch",
+    "*** Update File: src/real.ts",
+    "@@",
+    "+*** Add File: src/fake-added.ts",
+    "-*** Update File: src/fake-removed.ts",
+    "+const marker = 'private-line-marker';",
+    "*** End Patch",
+  ].join("\n");
+  const patched = fromCodex(
+    { session_id: "s", hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { patch } },
+    context,
+  );
+  assert.deepEqual(patched?.files, ["src/real.ts"]);
+  assert.doesNotMatch(JSON.stringify(patched), /fake-added|fake-removed|private-line-marker/);
+  const other = fromCodex(
+    { session_id: "s", hook_event_name: "PostToolUse", tool_name: "shell", tool_input: { patch } },
+    context,
+  );
+  assert.equal(other?.files, undefined);
+});
