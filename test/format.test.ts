@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderChanges, renderLog, renderShow, time } from "../src/format.ts";
-import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
+import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts";
+import type { CommitRecord } from "../src/types.ts";
 
 test("changes notes several changes at once and an open after-stretch", () => {
   const threeChangesOpen: ChangePoint = {
@@ -129,4 +130,13 @@ test("log distinguishes reused session IDs by short worktree identity", () => {
     `${time(legacyAt)}  codex  same-ses`,
   ]);
   assert.doesNotMatch(output, /a1b2c3d4e5f6|f6e5d4c3b2a1|\/synthetic\//);
+});
+
+test("empty log suggests read-only diagnostics before installation", () => {
+  const emptyLedger: Ledger = { sessions: [], commits: [], links: [] };
+  const output = renderLog(emptyLedger, new Map(), 20);
+  assert.match(output, /rigdiff status/);
+  assert.match(output, /rigdiff snapshot` to preview setup fingerprints/);
+  assert.match(output, /rigdiff init\b/);
+  assert.doesNotMatch(output, /--write/);
 });
