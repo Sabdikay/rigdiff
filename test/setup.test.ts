@@ -49,3 +49,36 @@ test("setup skips linked files and directories", { skip: process.platform === "w
   assert.equal(setup["AGENTS.md"], "unknown");
   assert.equal(setup[".claude/settings.json"], "unknown");
 });
+
+test("identical AGENTS.md and CLAUDE.md files in home and project scopes stay isolated", (t) => {
+  const { top, env } = fixture(t);
+  const homeAgents = path.join(env.CODEX_HOME, "AGENTS.md");
+  const projAgents = path.join(top, "AGENTS.md");
+  const homeClaude = path.join(env.CLAUDE_CONFIG_DIR, "CLAUDE.md");
+  const projClaude = path.join(top, "CLAUDE.md");
+
+  for (const file of [homeAgents, projAgents, homeClaude, projClaude]) {
+    writeFileSync(file, "identical-bytes");
+  }
+
+  const base = fingerprint(top, env);
+  const serialized = JSON.stringify(base);
+  assert.equal(serialized.includes(env.HOME), false);
+  assert.equal(serialized.includes(env.CODEX_HOME), false);
+  assert.equal(serialized.includes(env.CLAUDE_CONFIG_DIR), false);
+  assert.equal(base["AGENTS.md"], base["~/.codex/AGENTS.md"]);
+  assert.equal(base["CLAUDE.md"], base["~/.claude/CLAUDE.md"]);
+
+  const checkSingleChange = (file: string, expectedKey: string, label: string) => {
+    const before = fingerprint(top, env);
+    writeFileSync(file, label);
+    const after = fingerprint(top, env);
+    const changed = SETUP_KEYS.filter((key) => after[key] !== before[key]);
+    assert.deepEqual(changed, [expectedKey], label);
+  };
+
+  checkSingleChange(homeAgents, "~/.codex/AGENTS.md", "home-agents-updated");
+  checkSingleChange(projAgents, "AGENTS.md", "project-agents-updated");
+  checkSingleChange(homeClaude, "~/.claude/CLAUDE.md", "home-claude-updated");
+  checkSingleChange(projClaude, "CLAUDE.md", "project-claude-updated");
+});
