@@ -49,3 +49,96 @@ test("setup skips linked files and directories", { skip: process.platform === "w
   assert.equal(setup["AGENTS.md"], "unknown");
   assert.equal(setup[".claude/settings.json"], "unknown");
 });
+
+test("setup discovery ignores unsupported files and reacts only to allowlisted edits", (t) => {
+  const { top, env } = fixture(t);
+  const supported = path.join(top, "AGENTS.md");
+  const dotenv = path.join(top, ".env");
+  const backup = path.join(top, ".claude", "settings.json.bak");
+  const nested = path.join(top, "docs", "AGENTS.md");
+  mkdirSync(path.dirname(backup), { recursive: true });
+  mkdirSync(path.dirname(nested), { recursive: true });
+
+  writeFileSync(supported, "root-instructions-v1");
+  writeFileSync(dotenv, "SECRET=initial");
+  writeFileSync(backup, "{}");
+  writeFileSync(nested, "nested-instructions-v1");
+
+  const initial = fingerprint(top, env);
+  assert.deepEqual(Object.keys(initial), SETUP_KEYS);
+  assert.match(initial["AGENTS.md"] ?? "", /^[a-f0-9]{16}$/);
+
+  // Modify unsupported files: every fingerprint must remain identical.
+  writeFileSync(dotenv, "SECRET=changed");
+  writeFileSync(backup, '{"backup": true}');
+  writeFileSync(nested, "nested-instructions-v2");
+  assert.deepEqual(fingerprint(top, env), initial);
+
+  // Modify the supported root file: exactly one key must change.
+  writeFileSync(supported, "root-instructions-v2");
+  const after = fingerprint(top, env);
+  const changed = SETUP_KEYS.filter((key) => after[key] !== initial[key]);
+  assert.deepEqual(changed, ["AGENTS.md"]);
+});
+
+test("identical AGENTS.md and CLAUDE.md files in home and project scopes stay isolated", (t) => {
+  const { top, env } = fixture(t);
+  const homeAgents = path.join(env.CODEX_HOME, "AGENTS.md");
+  const projAgents = path.join(top, "AGENTS.md");
+  const homeClaude = path.join(env.CLAUDE_CONFIG_DIR, "CLAUDE.md");
+  const projClaude = path.join(top, "CLAUDE.md");
+
+  for (const file of [homeAgents, projAgents, homeClaude, projClaude]) {
+    writeFileSync(file, "identical-bytes");
+  }
+
+  const base = fingerprint(top, env);
+  const serialized = JSON.stringify(base);
+  assert.equal(serialized.includes(env.HOME), false);
+  assert.equal(serialized.includes(env.CODEX_HOME), false);
+  assert.equal(serialized.includes(env.CLAUDE_CONFIG_DIR), false);
+  assert.equal(base["AGENTS.md"], base["~/.codex/AGENTS.md"]);
+  assert.equal(base["CLAUDE.md"], base["~/.claude/CLAUDE.md"]);
+
+  const checkSingleChange = (file: string, expectedKey: string, label: string) => {
+    const before = fingerprint(top, env);
+    writeFileSync(file, label);
+    const after = fingerprint(top, env);
+    const changed = SETUP_KEYS.filter((key) => after[key] !== before[key]);
+    assert.deepEqual(changed, [expectedKey], label);
+  };
+
+  checkSingleChange(homeAgents, "~/.codex/AGENTS.md", "home-agents-updated");
+  checkSingleChange(projAgents, "AGENTS.md", "project-agents-updated");
+  checkSingleChange(homeClaude, "~/.claude/CLAUDE.md", "home-claude-updated");
+  checkSingleChange(projClaude, "CLAUDE.md", "project-claude-updated");
+});
+
+test("empty setup file keeps a stable hash distinct from absence across delete and recreate", (t) => {
+  const { top, env } = fixture(t);
+  const file = path.join(top, "AGENTS.md");
+  const unrelated = (a: Record<string, string | null>, b: Record<string, string | null>) => {
+    for (const key of SETUP_KEYS) {
+      if (key !== "AGENTS.md") assert.equal(a[key], b[key], key);
+    }
+  };
+
+  const before = fingerprint(top, env);
+  assert.equal(before["AGENTS.md"], null);
+
+  writeFileSync(file, "");
+  const created = fingerprint(top, env);
+  assert.match(created["AGENTS.md"] ?? "", /^[a-f0-9]{16}$/);
+  assert.notEqual(created["AGENTS.md"], null);
+  unrelated(before, created);
+
+  rmSync(file);
+  const deleted = fingerprint(top, env);
+  assert.equal(deleted["AGENTS.md"], null);
+  unrelated(before, deleted);
+
+  writeFileSync(file, "");
+  const recreated = fingerprint(top, env);
+  assert.equal(recreated["AGENTS.md"], created["AGENTS.md"]);
+  unrelated(before, recreated);
+});
