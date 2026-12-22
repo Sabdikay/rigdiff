@@ -143,7 +143,7 @@ File overlap within 30 minutes suggests a possible connection. Humans can edit t
 
 **rigdiff help you track down a change?** Choose **☆ Star** at the top right of [the GitHub page](https://github.com/Sabdikay/rigdiff#top) to save it. A [short, sanitized report](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) about what you tried helps us decide what to build next.
 
-**New here?** Pick one synthetic test. No Claude Code or Codex account is needed for these [starter tasks](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20comments%3A0). Check for a linked PR before starting.
+**New here?** Pick one synthetic test. No Claude Code or Codex account is needed for these [starter tasks](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20comments%3A0%20-linked%3Apr). Check for a linked PR before starting.
 
 **Working with a coding agent?** [Find an open task](.github/TASKS.md) by subsystem, starting files and test command. [Live GitHub issue data](https://api.github.com/repos/Sabdikay/rigdiff/issues?state=open&labels=help%20wanted&per_page=100) includes machine-readable checklists inside the issue bodies.
 
