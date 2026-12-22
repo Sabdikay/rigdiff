@@ -49,3 +49,32 @@ test("setup skips linked files and directories", { skip: process.platform === "w
   assert.equal(setup["AGENTS.md"], "unknown");
   assert.equal(setup[".claude/settings.json"], "unknown");
 });
+
+test("empty setup file keeps a stable hash distinct from absence across delete and recreate", (t) => {
+  const { top, env } = fixture(t);
+  const file = path.join(top, "AGENTS.md");
+  const unrelated = (a: Record<string, string | null>, b: Record<string, string | null>) => {
+    for (const key of SETUP_KEYS) {
+      if (key !== "AGENTS.md") assert.equal(a[key], b[key], key);
+    }
+  };
+
+  const before = fingerprint(top, env);
+  assert.equal(before["AGENTS.md"], null);
+
+  writeFileSync(file, "");
+  const created = fingerprint(top, env);
+  assert.match(created["AGENTS.md"] ?? "", /^[a-f0-9]{16}$/);
+  assert.notEqual(created["AGENTS.md"], null);
+  unrelated(before, created);
+
+  rmSync(file);
+  const deleted = fingerprint(top, env);
+  assert.equal(deleted["AGENTS.md"], null);
+  unrelated(before, deleted);
+
+  writeFileSync(file, "");
+  const recreated = fingerprint(top, env);
+  assert.equal(recreated["AGENTS.md"], created["AGENTS.md"]);
+  unrelated(before, recreated);
+});
