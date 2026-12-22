@@ -150,3 +150,29 @@ test("read-only Claude tools do not create edit evidence", () => {
     assert.deepEqual(event?.files, tool_name === "Edit" ? ["x.ts"] : undefined);
   }
 });
+
+test("headCommit unfolds multiline AI trailers without keeping addresses, URLs or continuation text", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "rig-trailers-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: dir, env: { ...process.env, HOME: dir, GIT_CONFIG_GLOBAL: path.join(dir, "empty"), GIT_CONFIG_NOSYSTEM: "1" },
+  });
+  git("init", "-q");
+  writeFileSync(path.join(dir, "file.txt"), "synthetic");
+  git("add", "file.txt");
+  const message = [
+    "Synthetic commit",
+    "",
+    "Co-Authored-By: Claude",
+    "  <assistant@example.invalid>",
+    "Agent-Logs-Url: https://private.example.invalid/runs/42",
+    "  continuation-secret-marker",
+  ].join("\n");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", message);
+  const repo = findRepo(dir);
+  assert.ok(repo);
+  const commit = headCommit(repo);
+  assert.ok(commit);
+  assert.deepEqual(commit.aiTrailers, ["Co-Authored-By: Claude", "Agent-Logs-Url"]);
+  assert.doesNotMatch(JSON.stringify(commit), /example\.invalid|https:|continuation-secret-marker/);
+});
