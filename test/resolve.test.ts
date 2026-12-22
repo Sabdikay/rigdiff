@@ -60,3 +60,27 @@ test("sync skips a transcript with excessive distinct labels", (t) => {
   };
   assert.deepEqual(syncRepo(repo, [event], env), []);
 });
+
+test("LF and CRLF transcripts with no final newline resolve identically without retaining message fields", () => {
+  const codexLines = [
+    JSON.stringify({ type: "session_meta", payload: { cli_version: "1.0.0" }, secret: "drop-me" }),
+    JSON.stringify({ type: "turn_context", payload: { effort: "high" }, content: "unrelated-prompt" }),
+  ];
+  const codexLf = resolveTranscript("codex", codexLines.join("\n"));
+  const codexCrlf = resolveTranscript("codex", codexLines.join("\r\n"));
+  assert.deepEqual(codexCrlf, codexLf);
+  assert.deepEqual(codexCrlf.versions, ["1.0.0"]);
+  assert.deepEqual(codexCrlf.efforts, ["high"]);
+  assert.doesNotMatch(JSON.stringify(codexCrlf), /drop-me|unrelated-prompt/);
+
+  const claudeLines = [
+    JSON.stringify({ version: "2.0.0", message: { role: "user", content: "unrelated-claude" } }),
+    JSON.stringify({ effort: "medium", message: { model: "m-claude", content: "secret-reply" } }),
+  ];
+  const claudeLf = resolveTranscript("claude-code", claudeLines.join("\n"));
+  const claudeCrlf = resolveTranscript("claude-code", claudeLines.join("\r\n"));
+  assert.deepEqual(claudeCrlf, claudeLf);
+  assert.deepEqual(claudeCrlf.versions, ["2.0.0"]);
+  assert.deepEqual(claudeCrlf.efforts, ["medium"]);
+  assert.doesNotMatch(JSON.stringify(claudeCrlf), /unrelated-claude|secret-reply/);
+});
