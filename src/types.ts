@@ -1,4 +1,4 @@
-export type AgentName = "claude-code" | "codex";
+export type AgentName = "claude-code" | "codex" | "gemini-cli";
 
 /** Hashes of known setup files, keyed by a display path. `null` means the file is absent. */
 export type SetupHashes = Record<string, string | null>;

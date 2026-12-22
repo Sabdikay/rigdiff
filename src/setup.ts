@@ -7,6 +7,8 @@ import { shortHash } from "./util.ts";
 /** Setup files inside the repository. Only these are ever opened. */
 export const PROJECT_FILES = [
   "AGENTS.md",
+  "GEMINI.md",
+  ".gemini/settings.json",
   "CLAUDE.md",
   "CLAUDE.local.md",
   ".mcp.json",
@@ -37,6 +39,7 @@ function configHome(agent: AgentName, env: NodeJS.ProcessEnv): string {
 
 /** Normalize reported paths without opening arbitrary files. Recheck before synchronization. */
 export function transcriptPath(agent: AgentName, value: unknown, env = process.env): string | undefined {
+  if (agent === "gemini-cli") return;
   if (typeof value !== "string" || !path.isAbsolute(value) || !value.endsWith(".jsonl")) return;
   if (value.length > 4096 || /[\x00-\x1f]/.test(value)) return;
   const home = configHome(agent, env);

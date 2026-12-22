@@ -1,4 +1,5 @@
 import { closeSync, fstatSync, readSync } from "node:fs";
+import { sessionKey } from "./ledger.ts";
 import { openRegular, transcriptPath } from "./setup.ts";
 import { append, recording, type Repo } from "./store.ts";
 import type { AgentName, EventRecord, LedgerRecord, ResolvedRecord } from "./types.ts";
@@ -141,7 +142,7 @@ export function syncRepo(repo: Repo, records: LedgerRecord[], env = process.env)
   const lastResolved = new Map<string, number>();
   for (const entry of records) {
     if (entry.kind === "commit") continue;
-    const key = JSON.stringify([entry.agent, entry.worktree, entry.session]);
+    const key = sessionKey(entry.agent, entry.worktree, entry.session);
     if (entry.kind === "event" && entry.transcript) transcripts.set(key, entry);
     if (entry.kind === "resolved") {
       lastResolved.set(key, Math.max(lastResolved.get(key) ?? 0, entry.transcriptMtimeMs));
@@ -177,8 +178,7 @@ export function syncRepo(repo: Repo, records: LedgerRecord[], env = process.env)
     } finally {
       if (fd !== undefined) closeSync(fd);
     }
-    append(repo, entry);
-    written.push(entry);
+    if (append(repo, entry)) written.push(entry);
   }
   return written;
 }

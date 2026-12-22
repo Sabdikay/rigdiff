@@ -39,7 +39,7 @@ export interface Ledger {
   links: Link[];
 }
 
-function identity(agent: AgentName, worktree: string | undefined, id: string): string {
+export function sessionKey(agent: AgentName, worktree: string | undefined, id: string): string {
   return JSON.stringify([agent, worktree, id]);
 }
 
@@ -114,15 +114,18 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
   const commits = new Map<string, CommitRecord>();
   const links: Link[] = [];
 
+  const receipts = new Map<string, Set<string | undefined>>();
   for (const entry of records) {
     if (entry.kind === "commit") {
-      if (!commits.has(entry.sha)) {
-        commits.set(entry.sha, entry);
-        links.push(...linkCommit(activity.values(), entry));
-      }
+      const trees = receipts.get(entry.sha) ?? new Set<string | undefined>();
+      if (trees.has(entry.worktree)) continue;
+      trees.add(entry.worktree);
+      receipts.set(entry.sha, trees);
+      if (!commits.has(entry.sha)) commits.set(entry.sha, entry);
+      links.push(...linkCommit(activity.values(), entry));
       continue;
     }
-    const key = identity(entry.agent, entry.worktree, entry.session);
+    const key = sessionKey(entry.agent, entry.worktree, entry.session);
     if (entry.kind === "resolved") {
       const previous = resolved.get(key);
       if (!previous || previous.transcriptMtimeMs <= entry.transcriptMtimeMs) resolved.set(key, entry);
@@ -147,7 +150,7 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
     session.events += 1;
     if (entry.at < session.start) session.start = entry.at;
     if (entry.at > session.end) session.end = entry.at;
-    if (entry.event === "UserPromptSubmit") session.prompts += 1;
+    if (entry.event === "UserPromptSubmit" || (entry.agent === "gemini-cli" && entry.event === "BeforeAgent")) session.prompts += 1;
     if (entry.fromModel) session.models.push(entry.fromModel);
     if (entry.model) session.models.push(entry.model);
     if (entry.effort) session.efforts.push(entry.effort);
@@ -175,24 +178,43 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
     sessions.push(session);
   }
   sessions.sort((a, b) => a.start.localeCompare(b.start));
+  for (const link of links) {
+    if ((receipts.get(link.sha)?.size ?? 0) > 1) link.strength = "ambiguous";
+  }
   const sortedCommits = [...commits.values()].sort((a, b) => a.at.localeCompare(b.at));
   return { sessions, commits: sortedCommits, links };
 }
 
 /** Reverted commit SHA (or prefix) mapped to the SHA of the commit that reverted it. */
-export function parseReverts(log: string): Map<string, string> {
+export function parseReverts(log: string, candidates: string[] = []): Map<string, string> {
+  const known = new Set(candidates);
   const reverts = new Map<string, string>();
   for (const entry of log.split("\u001e")) {
     const [sha, body] = entry.split("\u001f");
-    if (!sha?.trim() || !body) continue;
+    if (!sha?.trim()) continue;
+    known.add(sha.trim());
+    if (!body) continue;
     for (const match of body.matchAll(/^This reverts commit ([0-9a-f]{7,64})(?:\.|,)?[ \t]*$/gm)) {
       if (match[1] && !reverts.has(match[1])) reverts.set(match[1], sha.trim());
     }
+  }
+  const ids = [...known].sort();
+  for (const prefix of reverts.keys()) {
+    if (known.has(prefix)) continue;
+    // Matching IDs are adjacent. Locate the first without scanning a large ledger per revert.
+    let low = 0, high = ids.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (ids[mid]! < prefix) low = mid + 1;
+      else high = mid;
+    }
+    if (ids[low]?.startsWith(prefix) && ids[low + 1]?.startsWith(prefix)) reverts.delete(prefix);
   }
   return reverts;
 }
 
 export function revertedBy(sha: string, reverts: Map<string, string>): string | undefined {
+  if (reverts.has(sha)) return reverts.get(sha);
   for (const [reverted, by] of reverts) if (sha.startsWith(reverted)) return by;
   return undefined;
 }
@@ -238,7 +260,7 @@ function stretch(slice: Session[], supported: Map<string, string[]>, reverts: Ma
   const shas = new Set<string>();
   for (const session of slice) {
     if (mixedFields(session).length) continue;
-    const id = identity(session.agent, session.worktree, session.id);
+    const id = sessionKey(session.agent, session.worktree, session.id);
     for (const sha of supported.get(id) ?? []) shas.add(sha);
   }
   let reverted = 0;
@@ -257,7 +279,7 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
   const supported = new Map<string, string[]>();
   for (const link of ledger.links) {
     if (link.strength !== "strong") continue;
-    const id = identity(link.agent, link.worktree, link.session);
+    const id = sessionKey(link.agent, link.worktree, link.session);
     const matches = supported.get(id) ?? [];
     matches.push(link.sha);
     supported.set(id, matches);

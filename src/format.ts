@@ -113,13 +113,13 @@ export function renderShow(
 ): string {
   const lines = [`commit ${short(sha)}  ${subject}`];
   const by = revertedBy(sha, reverts);
-  if (!commit) {
+  if (commit) {
+    lines.push(`  ${time(commit.at)}${commit.branch ? ` · ${commit.branch}` : ""} · ${plural(commit.files.length, "file")}`);
+  } else {
     lines.push("  rigdiff has no record of this commit.");
-    if (by) lines.push(`  reverted by ${short(by)} (Git message reference only, patch unverified)`);
-    return lines.join("\n");
   }
-  lines.push(`  ${time(commit.at)}${commit.branch ? ` · ${commit.branch}` : ""} · ${plural(commit.files.length, "file")}`);
   if (by) lines.push(`  reverted by ${short(by)} (Git message reference only, patch unverified)`);
+  if (!commit) return lines.join("\n");
   if (commit.aiTrailers.length) lines.push(`  trailers ${commit.aiTrailers.join(" · ")}`);
   const links = ledger.links.filter((link) => link.sha === sha);
   lines.push("");
