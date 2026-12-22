@@ -65,3 +65,62 @@ test("append isolates incomplete tails and ignores invalid version-one rows", t 
   truncateSync(file, LIMIT + 1);
   assert.throws(() => readRecords(repo), /size limit/);
 });
+
+test("logError enforces its 65536-byte cap, discards exceptions, and respects paused/full states", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "errors-cap-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = { top: dir, common: dir, dir };
+  const errFile = path.join(dir, "errors.log");
+  const secretMarker = "SYNTHETIC_SECRET_MARKER_XYZ";
+
+  // Seed near the 65,536-byte cap with room for exactly zero full lines.
+  const seed = "x".repeat(65535) + "\n";
+  writeFileSync(errFile, seed);
+  assert.equal(bytes(errFile), 65536);
+
+  // Normal (enabled) state at cap: refuses to append a partial line and discards exception details.
+  logError(repo, "hook codex", new Error(secretMarker));
+  assert.equal(bytes(errFile), 65536);
+  assert.doesNotMatch(readFileSync(errFile, "utf8"), new RegExp(secretMarker));
+
+  // Leave enough room for one line: enabled state writes exactly one complete line without exception marker.
+  const nearCap = "y".repeat(65536 - 100) + "\n";
+  writeFileSync(errFile, nearCap);
+  const nearBytes = bytes(errFile);
+  logError(repo, "hook codex", new Error(secretMarker));
+  const after = readFileSync(errFile, "utf8");
+  const writtenBytes = bytes(errFile);
+  const oneLineBytes = writtenBytes - nearBytes;
+  assert.ok(writtenBytes <= 65536);
+  assert.ok(oneLineBytes > 0);
+  assert.ok(after.endsWith(" hook codex failed\n"));
+  assert.doesNotMatch(after, new RegExp(secretMarker));
+
+  // One byte short of a full line: file must remain byte-for-byte unchanged.
+  const oneByteShort = "z".repeat(65536 - oneLineBytes) + "\n";
+  assert.equal(Buffer.byteLength(oneByteShort, "utf8"), 65536 - oneLineBytes + 1);
+  writeFileSync(errFile, oneByteShort);
+  logError(repo, "hook codex", new Error(secretMarker));
+  assert.equal(readFileSync(errFile, "utf8"), oneByteShort);
+  assert.doesNotMatch(readFileSync(errFile, "utf8"), new RegExp(secretMarker));
+
+  // Restore exact one-line-written file for paused/full checks.
+  writeFileSync(errFile, after);
+
+  // Paused state: skips logging cleanly.
+  control(repo, "disable");
+  assert.equal(recording(repo), "paused");
+  logError(repo, "hook codex", new Error(secretMarker));
+  assert.equal(bytes(errFile), writtenBytes);
+
+  // Full state (events.jsonl exceeding LIMIT): skips logging cleanly.
+  control(repo, "enable");
+  const evFile = eventsFile(repo);
+  writeFileSync(evFile, "");
+  truncateSync(evFile, LIMIT - 1);
+  append(repo, event);
+  assert.equal(recording(repo), "full");
+  logError(repo, "hook codex", new Error(secretMarker));
+  assert.equal(bytes(errFile), writtenBytes);
+  assert.doesNotMatch(readFileSync(errFile, "utf8"), new RegExp(secretMarker));
+});
