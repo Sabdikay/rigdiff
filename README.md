@@ -12,11 +12,13 @@
 
 </div>
 
-### Watch a setup change unfold in 36 seconds
+### Why is the app showing old data?
 
-https://github.com/user-attachments/assets/670f4f9a-f92c-45cf-80ec-8ab7964a2886
+A cache setting went from 60 seconds to 600. Git shows the edit. In 56 seconds, see how rigdiff compares the two recorded coding sessions and suggests what to test next.
 
-*An edited walkthrough with synthetic Claude Code sessions, real Git commits and an original electronic soundtrack. All steps are readable with sound off.*
+https://github.com/user-attachments/assets/21460f89-ca59-4220-9ebb-e84919ddcc8c
+
+*Simulated Claude Code sessions, real Git commits. Watch with sound off or [run the demo](#try-it-without-an-agent).*
 
 <details>
 <summary>View the timeline as a static diagram</summary>
