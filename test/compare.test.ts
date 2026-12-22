@@ -152,3 +152,33 @@ test("plan with no observed differences keeps runtime unknowns and never saves a
   assert.throws(() => save("--name", "oops", "--plan"), /Usage/);
   assert.equal(existsSync(repo.dir), false);
 });
+
+test("backward comparison swaps from and to for added and removed setup files and omits unchanged files", (t) => {
+  const { root, save, compare } = sandbox(t);
+  writeFileSync(path.join(root, "CLAUDE.md"), "unchanged-synthetic");
+  writeFileSync(path.join(root, ".mcp.json"), "removed-synthetic");
+  save("--name", "known-good");
+
+  rmSync(path.join(root, ".mcp.json"));
+  writeFileSync(path.join(root, "AGENTS.md"), "added-synthetic");
+  save("--name", "later");
+
+  const forward = JSON.parse(compare("known-good", "later", "--json"));
+  const backward = JSON.parse(compare("later", "known-good", "--json"));
+
+  const fields = (result: { changes: { field: string }[] }) => result.changes.map((c) => c.field).sort();
+  assert.deepEqual(fields(forward), ["file:.mcp.json", "file:AGENTS.md"]);
+  assert.deepEqual(fields(backward), fields(forward));
+  assert.ok(!fields(forward).includes("file:CLAUDE.md"));
+  assert.ok(!fields(backward).includes("file:CLAUDE.md"));
+
+  const byField = (result: { changes: { field: string, from: unknown, to: unknown }[] }) =>
+    new Map(result.changes.map((c) => [c.field, c]));
+  const fwd = byField(forward);
+  const bwd = byField(backward);
+
+  for (const field of fields(forward)) {
+    assert.deepEqual(bwd.get(field)!.from, fwd.get(field)!.to);
+    assert.deepEqual(bwd.get(field)!.to, fwd.get(field)!.from);
+  }
+});
