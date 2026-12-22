@@ -71,6 +71,10 @@ function owned(handler: HookHandler, command: string): boolean {
     (handler.command === command || handler.command === command.replace(/^RIGDIFF_HOOK=1 /, ""));
 }
 
+function hasCommand(groups: HookGroup[], command: string): boolean {
+  return groups.some((group) => group.hooks?.some((h) => owned(h, command)));
+}
+
 export function withHooks(
   config: HookFile,
   target: HookTarget,
@@ -83,7 +87,7 @@ export function withHooks(
   for (const [event, matcher] of events) {
     const groups = (hooks[event] ??= []);
     if (!Array.isArray(groups)) throw new Error(`hooks.${event} is not a list`);
-    if (groups.some((group) => group.hooks?.some((h) => owned(h, command)))) continue;
+    if (hasCommand(groups, command)) continue;
     const timeout = target === "gemini" ? 10000 : target === "codex" && event === "SessionEnd" ? 3 : 10;
     const group: HookGroup = { hooks: [{ type: "command", command, timeout }] };
     if (matcher) group.matcher = matcher;
@@ -380,7 +384,7 @@ export function installState(repo: Repo, script?: string): Record<string, boolea
     if (config instanceof Error) return false;
     const command = hookCommand(target, script);
     return Object.values(config.config.hooks ?? {}).some(
-      (groups) => Array.isArray(groups) && groups.some((group) => group.hooks?.some((h) => owned(h, command))),
+      (groups) => Array.isArray(groups) && hasCommand(groups, command),
     );
   };
   const gitHook = path.join(repo.common, "hooks", "post-commit");
