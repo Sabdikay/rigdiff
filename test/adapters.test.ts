@@ -150,3 +150,24 @@ test("read-only Claude tools do not create edit evidence", () => {
     assert.deepEqual(event?.files, tool_name === "Edit" ? ["x.ts"] : undefined);
   }
 });
+
+test("Claude NotebookEdit from nested cwd keeps one repo-relative path and drops cell content", () => {
+  const nested = { ...context, cwd: path.join(top, "packages", "app") };
+  const event = fromClaude(
+    {
+      session_id: "s",
+      hook_event_name: "PostToolUse",
+      tool_name: "NotebookEdit",
+      tool_input: {
+        notebook_path: "analysis.ipynb",
+        new_source: "print('private-cell-marker')",
+      },
+      tool_response: {
+        filePath: path.join(top, "packages", "app", "analysis.ipynb"),
+      },
+    },
+    nested,
+  );
+  assert.deepEqual(event?.files, ["packages/app/analysis.ipynb"]);
+  assert.doesNotMatch(JSON.stringify(event), /private-cell-marker/);
+});
