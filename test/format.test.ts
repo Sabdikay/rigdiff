@@ -106,3 +106,15 @@ test("show says how many matched paths it omitted", () => {
   assert.equal(six.includes("d.ts"), false);
   assert.ok(show(["a.ts", "b.ts", "c.ts", "d.ts"], "weak").includes("weak: nearby activity only"));
 });
+
+test("show labels a revert reference exactly once with or without a recorded commit", () => {
+  const sha = "a".repeat(40);
+  const commit: CommitRecord = { v: 1, kind: "commit", at: "2026-12-02T09:00:00Z", sha, parents: [], files: [], aiTrailers: [] };
+  const ledger: Ledger = { sessions: [], commits: [], links: [] };
+  for (const record of [commit, undefined]) {
+    const output = renderShow(sha, "subject", record, ledger, new Map([[sha, "b".repeat(40)]]));
+    const references = output.split("\n").filter(line => line.includes("reverted by"));
+    assert.deepEqual(references, ["  reverted by bbbbbbb (Git message reference only, patch unverified)"]);
+    assert.equal(output.includes("no record"), !record);
+  }
+});

@@ -39,7 +39,7 @@ export interface Ledger {
   links: Link[];
 }
 
-function identity(agent: AgentName, worktree: string | undefined, id: string): string {
+export function sessionKey(agent: AgentName, worktree: string | undefined, id: string): string {
   return JSON.stringify([agent, worktree, id]);
 }
 
@@ -125,7 +125,7 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
       links.push(...linkCommit(activity.values(), entry));
       continue;
     }
-    const key = identity(entry.agent, entry.worktree, entry.session);
+    const key = sessionKey(entry.agent, entry.worktree, entry.session);
     if (entry.kind === "resolved") {
       const previous = resolved.get(key);
       if (!previous || previous.transcriptMtimeMs <= entry.transcriptMtimeMs) resolved.set(key, entry);
@@ -260,7 +260,7 @@ function stretch(slice: Session[], supported: Map<string, string[]>, reverts: Ma
   const shas = new Set<string>();
   for (const session of slice) {
     if (mixedFields(session).length) continue;
-    const id = identity(session.agent, session.worktree, session.id);
+    const id = sessionKey(session.agent, session.worktree, session.id);
     for (const sha of supported.get(id) ?? []) shas.add(sha);
   }
   let reverted = 0;
@@ -279,7 +279,7 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
   const supported = new Map<string, string[]>();
   for (const link of ledger.links) {
     if (link.strength !== "strong") continue;
-    const id = identity(link.agent, link.worktree, link.session);
+    const id = sessionKey(link.agent, link.worktree, link.session);
     const matches = supported.get(id) ?? [];
     matches.push(link.sha);
     supported.set(id, matches);
