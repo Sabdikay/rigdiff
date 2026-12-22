@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderChanges, renderShow } from "../src/format.ts";
-import type { ChangePoint, Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
+import { renderChanges, renderLog, renderShow, time } from "../src/format.ts";
+import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
 
 test("changes notes several changes at once and an open after-stretch", () => {
   const threeChangesOpen: ChangePoint = {
@@ -105,4 +105,28 @@ test("show says how many matched paths it omitted", () => {
   assert.ok(six.includes("… and 3 more)"));
   assert.equal(six.includes("d.ts"), false);
   assert.ok(show(["a.ts", "b.ts", "c.ts", "d.ts"], "weak").includes("weak: nearby activity only"));
+});
+
+
+test("log distinguishes reused session IDs by short worktree identity", () => {
+  const event = {
+    v: 1, kind: "event", event: "SessionStart", agent: "codex",
+    session: "same-session-id",
+  } as const;
+  const legacyAt = "2026-12-02T08:00:00.000Z";
+  const firstAt = "2026-12-02T09:00:00.000Z";
+  const secondAt = "2026-12-02T10:00:00.000Z";
+  const ledger = buildLedger([
+    { ...event, at: legacyAt },
+    { ...event, at: firstAt, worktree: "a1b2c3d4e5f6", transcript: "/synthetic/first/session.jsonl" },
+    { ...event, at: secondAt, worktree: "f6e5d4c3b2a1", transcript: "/synthetic/second/session.jsonl" },
+  ]);
+  const output = renderLog(ledger, new Map(), 20);
+  const headings = output.split("\n").filter((line) => line.includes("  codex  same-ses"));
+  assert.deepEqual(headings, [
+    `${time(secondAt)}  codex  same-ses · tree f6e5d4c3`,
+    `${time(firstAt)}  codex  same-ses · tree a1b2c3d4`,
+    `${time(legacyAt)}  codex  same-ses`,
+  ]);
+  assert.doesNotMatch(output, /a1b2c3d4e5f6|f6e5d4c3b2a1|\/synthetic\//);
 });

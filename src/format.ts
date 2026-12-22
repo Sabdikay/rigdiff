@@ -39,7 +39,7 @@ export function renderLog(ledger: Ledger, reverts: Map<string, string>, limit: n
     "",
   ];
   for (const session of [...ledger.sessions].reverse().slice(0, limit)) {
-    lines.push(`${time(session.start)}  ${session.agent}  ${shortId(session.id)}`);
+    lines.push(`${time(session.start)}  ${session.agent}  ${shortId(session.id)}${session.worktree ? ` · tree ${shortId(session.worktree)}` : ""}`);
     lines.push(`  rig      ${rigLine(session)}`);
     lines.push(`  work     ${plural(session.prompts, "prompt")} · ${plural(session.files.size, "file")} edited`);
     const links = ledger.links.filter((link) => matchesSession(link, session));
