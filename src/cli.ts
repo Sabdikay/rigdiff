@@ -47,6 +47,28 @@ function option(args: string[], name: string): string | undefined {
   return index >= 0 ? args[index + 1] : undefined;
 }
 
+function parseLogLimit(args: string[]): number {
+  let limit = 20;
+  let seenLimit = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "-n" && !seenLimit) {
+      const value = args[++i];
+      if (!value || !/^[1-9]\d*$/u.test(value)) {
+        fail("Usage: rigdiff log [-n <positive integer>]");
+      }
+      const parsed = Number(value);
+      if (!Number.isSafeInteger(parsed) || parsed < 1) {
+        fail("Usage: rigdiff log [-n <positive integer>]");
+      }
+      limit = parsed;
+      seenLimit = true;
+    } else {
+      fail("Usage: rigdiff log [-n <positive integer>]");
+    }
+  }
+  return limit;
+}
+
 function openRepo(): Repo {
   const repo = findRepo(process.cwd());
   if (!repo) fail("not inside a git repository.");
@@ -197,9 +219,9 @@ function main(args: string[]): void {
       return;
     }
     case "log": {
+      const limit = parseLogLimit(rest);
       const repo = openRepo();
-      const limit = Number(option(rest, "-n") ?? 20);
-      process.stdout.write(`${renderLog(loadLedger(repo), loadReverts(repo), Number.isFinite(limit) ? limit : 20)}\n`);
+      process.stdout.write(`${renderLog(loadLedger(repo), loadReverts(repo), limit)}\n`);
       return;
     }
     case "changes": {

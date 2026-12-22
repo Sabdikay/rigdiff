@@ -326,3 +326,47 @@ test("invalid write requests cannot alter hooks or recording state", (t) => {
   reject("purge", "--write", "--unexpected");
   assert.match(box.run(["privacy"]).stdout, /Recording paused/);
 });
+
+test("log validates -n before loading the ledger and honors valid positive limits", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  box.commit("Initial", "2026-12-01T09:00:00Z", { "README.md": "hello\n" });
+
+  box.hook("claude", "2026-12-01T10:00:00Z", {
+    hook_event_name: "SessionStart",
+    session_id: "sess-one",
+    model: "claude-opus-5-5",
+  });
+  box.hook("claude", "2026-12-01T11:00:00Z", {
+    hook_event_name: "SessionStart",
+    session_id: "sess-two",
+    model: "claude-opus-5-5",
+  });
+
+  const invalidCases = [
+    ["log", "-n"],
+    ["log", "-n", "0"],
+    ["log", "-n", "-1"],
+    ["log", "-n", "1.5"],
+    ["log", "-n", "9007199254740992"],
+    ["log", "-n", "abc"],
+    ["log", "-n", "1", "-n", "2"],
+    ["log", "--bad"],
+  ];
+  for (const args of invalidCases) {
+    const result = box.run(args);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.match(result.stderr, /Usage:/, args.join(" "));
+    assert.equal(result.stdout, "", args.join(" "));
+  }
+
+  const limited = box.run(["log", "-n", "1"]);
+  assert.equal(limited.status, 0, limited.stderr);
+  assert.match(limited.stdout, /sess-two/);
+  assert.doesNotMatch(limited.stdout, /sess-one/);
+
+  const defaulted = box.run(["log"]);
+  assert.equal(defaulted.status, 0, defaulted.stderr);
+  assert.match(defaulted.stdout, /sess-one/);
+  assert.match(defaulted.stdout, /sess-two/);
+});
