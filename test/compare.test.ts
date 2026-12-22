@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { runComparison } from "../src/compare.ts";
 import { buildLedger } from "../src/ledger.ts";
 import { findRepo } from "../src/store.ts";
-import { git } from "../src/util.ts";
+import { git, shortHash } from "../src/util.ts";
 import type { CommitRecord, EventRecord } from "../src/types.ts";
 
 function sandbox(t: TestContext) {
@@ -177,6 +177,15 @@ test("backward comparison swaps from/to for added and removed setup files and om
   assert.deepEqual(bFields.sort(), fFields);
   assert.equal(fFields.includes("file:AGENTS.md"), false);
   assert.equal(bFields.includes("file:AGENTS.md"), false);
+
+  assert.deepEqual(
+    forward.changes.find((c) => c.field === "file:.mcp.json"),
+    { field: "file:.mcp.json", from: "absent", to: shortHash("will-be-added") },
+  );
+  assert.deepEqual(
+    forward.changes.find((c) => c.field === "file:CLAUDE.md"),
+    { field: "file:CLAUDE.md", from: shortHash("will-be-removed"), to: "absent" },
+  );
 
   for (const fc of forward.changes) {
     const bc = backward.changes.find((c) => c.field === fc.field);
