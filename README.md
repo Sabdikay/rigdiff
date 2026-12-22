@@ -2,16 +2,28 @@
 
 # rigdiff
 
-**A flight recorder for your coding-agent setup.**
+**See what changed in your coding-agent setup.**
 
-**Same model, different behavior?** Compare Claude Code and Codex CLI setups across Git commits.
-See what changed and get a plan for testing one difference at a time.
+**Same model, different behavior?** Compare fingerprints of `AGENTS.md` and other supported files in any CLI workflow. Optional Claude Code and Codex CLI hooks connect recorded sessions to Git commits so you can test one difference at a time.
+
+**Private by design.** rigdiff stores history locally and makes no model calls. [See what it records](docs/PRIVACY.md).
 
 [Try the demo](#try-it-without-an-agent) · [Use JSON](#for-coding-agents) · [Privacy](docs/PRIVACY.md) · [Find a contribution](.github/TASKS.md)
 
 </div>
 
+### Watch a setup change unfold in 36 seconds
+
+https://github.com/user-attachments/assets/670f4f9a-f92c-45cf-80ec-8ab7964a2886
+
+*An edited walkthrough with synthetic Claude Code sessions, real Git commits and an original electronic soundtrack. All steps are readable with sound off.*
+
+<details>
+<summary>View the timeline as a static diagram</summary>
+
 ![Illustrated demo. Reasoning effort changed from high to medium, AGENTS.md changed, and a later commit referenced a revert.](docs/flight-recorder.svg)
+
+</details>
 
 **Local CLI** · Zero runtime dependencies · No model calls · Apache-2.0 · Early prototype
 
@@ -124,4 +136,4 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-[Architecture](docs/DESIGN.md) · [Maintainer guide](docs/MAINTAINERS.md) · [Apache-2.0](LICENSE)
+[Responsible use and legal notices](docs/USAGE.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Architecture](docs/DESIGN.md) · [Maintainer guide](docs/MAINTAINERS.md) · [Apache-2.0](LICENSE)
