@@ -49,3 +49,34 @@ test("setup skips linked files and directories", { skip: process.platform === "w
   assert.equal(setup["AGENTS.md"], "unknown");
   assert.equal(setup[".claude/settings.json"], "unknown");
 });
+
+test("setup discovery ignores unsupported files and reacts only to allowlisted edits", (t) => {
+  const { top, env } = fixture(t);
+  const supported = path.join(top, "AGENTS.md");
+  const dotenv = path.join(top, ".env");
+  const backup = path.join(top, ".claude", "settings.json.bak");
+  const nested = path.join(top, "docs", "AGENTS.md");
+  mkdirSync(path.dirname(backup), { recursive: true });
+  mkdirSync(path.dirname(nested), { recursive: true });
+
+  writeFileSync(supported, "root-instructions-v1");
+  writeFileSync(dotenv, "SECRET=initial");
+  writeFileSync(backup, "{}");
+  writeFileSync(nested, "nested-instructions-v1");
+
+  const initial = fingerprint(top, env);
+  assert.deepEqual(Object.keys(initial), SETUP_KEYS);
+  assert.match(initial["AGENTS.md"] ?? "", /^[a-f0-9]{16}$/);
+
+  // Modify unsupported files: every fingerprint must remain identical.
+  writeFileSync(dotenv, "SECRET=changed");
+  writeFileSync(backup, '{"backup": true}');
+  writeFileSync(nested, "nested-instructions-v2");
+  assert.deepEqual(fingerprint(top, env), initial);
+
+  // Modify the supported root file: exactly one key must change.
+  writeFileSync(supported, "root-instructions-v2");
+  const after = fingerprint(top, env);
+  const changed = SETUP_KEYS.filter((key) => after[key] !== initial[key]);
+  assert.deepEqual(changed, ["AGENTS.md"]);
+});
