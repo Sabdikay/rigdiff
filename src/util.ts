@@ -9,7 +9,9 @@ export function shortHash(input: string | Buffer): string {
 
 export function git(args: string[], cwd: string): string {
   // log.showSignature would print verification lines ahead of the requested format.
-  return execFileSync("git", ["-c", "log.showSignature=false", ...args], {
+  // i18n.logOutputEncoding would print log text in an encoding other than the UTF-8 decoded below.
+  const config = ["-c", "log.showSignature=false", "-c", "i18n.logOutputEncoding=UTF-8"];
+  return execFileSync("git", [...config, ...args], {
     cwd,
     env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
     encoding: "utf8",

@@ -9,6 +9,7 @@ import { fromClaude } from "../src/adapters/claude.ts";
 import { fromCodex, patchFiles } from "../src/adapters/codex.ts";
 import { findRepo } from "../src/store.ts";
 import { aiTrailers, headCommit } from "../src/adapters/git.ts";
+import { git } from "../src/util.ts";
 
 const top = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rigdiff-adapters-")));
 after(() => rmSync(top, { recursive: true, force: true }));
@@ -171,6 +172,19 @@ test("a signed commit is recorded when log.showSignature is on", () => {
   assert.deepEqual(commit?.parents, []);
   assert.deepEqual(commit?.files, ["a.ts"]);
   assert.deepEqual(commit?.aiTrailers, ["Co-authored-by: Claude"]);
+});
+
+test("git log is read as UTF-8 whatever i18n.logOutputEncoding says", () => {
+  const run = (args: string[], encoding: "utf8" | "latin1" = "utf8") => execFileSync("git", args, {
+    cwd: top, encoding, stdio: ["ignore", "pipe", "ignore"],
+    env: { ...process.env, HOME: top, GIT_CONFIG_GLOBAL: path.join(top, "empty"), GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_COUNT: "0", GIT_CONFIG_PARAMETERS: "", GIT_DEFAULT_HASH: "sha1" },
+  }).trimEnd();
+  run(["init", "-q"]);
+  run(["config", "i18n.logOutputEncoding", "ISO-8859-1"]);
+  run(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q", "--allow-empty", "-m", "caf\u00e9"]);
+  assert.equal(run(["log", "-1", "--format=%s"], "latin1"), "caf\u00e9");
+  assert.equal(git(["log", "-1", "--format=%s"], top), "caf\u00e9");
 });
 
 test("read-only Claude tools do not create edit evidence", () => {
