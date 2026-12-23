@@ -44,6 +44,16 @@ Omit the last pipe and its jq command to get full records. The filter selects un
 | `acceptance` | Report which conditions passed and include evidence. |
 | `fixtures`, `requires_agent_account` | Check whether the task can run with invented data and no vendor account. |
 
+## Test discovery offline
+
+The filter accepts LF and CRLF line endings and returns the first valid task per issue. It skips malformed cards. From the repository root, run this synthetic check with jq. It should print `true` and exit successfully.
+
+```sh
+jq -n -f test/tasks.jq |\
+  jq -c -f .github/tasks.jq |\
+  jq -se 'map(.number) == [1,2,3,4] and all(.[]; .task.acceptance == ["a\r\nb"])'
+```
+
 ## Before acting
 
 1. Read the current issue, comments and linked PRs. Unassigned work may already be underway. If the checklist and JSON disagree, ask for clarification.
