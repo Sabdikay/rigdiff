@@ -170,4 +170,19 @@ test("Claude NotebookEdit from nested cwd keeps one repo-relative path and drops
   );
   assert.deepEqual(event?.files, ["packages/app/analysis.ipynb"]);
   assert.doesNotMatch(JSON.stringify(event), /private-cell-marker/);
+
+  const inputOnly = fromClaude(
+    {
+      session_id: "s",
+      hook_event_name: "PostToolUse",
+      tool_name: "NotebookEdit",
+      tool_input: {
+        notebook_path: "input-only.ipynb",
+        new_source: "print('private-input-only-marker')",
+      },
+    },
+    nested,
+  );
+  assert.deepEqual(inputOnly?.files, ["packages/app/input-only.ipynb"]);
+  assert.doesNotMatch(JSON.stringify(inputOnly), /private-input-only-marker/);
 });
