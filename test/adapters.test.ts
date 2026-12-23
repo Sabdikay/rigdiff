@@ -163,8 +163,8 @@ test("headCommit unfolds multiline AI trailers without keeping addresses, URLs o
   const message = [
     "Synthetic commit",
     "",
-    "Co-Authored-By: Claude",
-    "  <assistant@example.invalid>",
+    "Co-Authored-By: Claude Opus",
+    "  5.5 <assistant@example.invalid>",
     "Agent-Logs-Url: https://private.example.invalid/runs/42",
     "  continuation-secret-marker",
   ].join("\n");
@@ -173,6 +173,6 @@ test("headCommit unfolds multiline AI trailers without keeping addresses, URLs o
   assert.ok(repo);
   const commit = headCommit(repo);
   assert.ok(commit);
-  assert.deepEqual(commit.aiTrailers, ["Co-Authored-By: Claude", "Agent-Logs-Url"]);
+  assert.deepEqual(commit.aiTrailers, ["Co-Authored-By: Claude Opus 5.5", "Agent-Logs-Url"]);
   assert.doesNotMatch(JSON.stringify(commit), /example\.invalid|https:|continuation-secret-marker/);
 });
