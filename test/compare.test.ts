@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { runComparison } from "../src/compare.ts";
 import { buildLedger } from "../src/ledger.ts";
 import { findRepo } from "../src/store.ts";
-import { git } from "../src/util.ts";
+import { git, shortHash } from "../src/util.ts";
 import type { CommitRecord, EventRecord } from "../src/types.ts";
 
 function sandbox(t: TestContext) {
@@ -151,4 +151,46 @@ test("plan with no observed differences keeps runtime unknowns and never saves a
   assert.match(result.plan.guidance.join(" "), /runtime settings.*vendor incident/);
   assert.throws(() => save("--name", "oops", "--plan"), /Usage/);
   assert.equal(existsSync(repo.dir), false);
+});
+
+test("backward comparison swaps from/to for added and removed setup files and omits unchanged ones", (t) => {
+  const { root, save, compare } = sandbox(t);
+  const write = (name: string, value: string) => writeFileSync(path.join(root, name), value);
+  write("AGENTS.md", "unchanged");
+  write("CLAUDE.md", "will-be-removed");
+  save("--name", "first");
+
+  rmSync(path.join(root, "CLAUDE.md"));
+  write(".mcp.json", "will-be-added");
+  save("--name", "second");
+
+  const forward = JSON.parse(compare("first", "second", "--json")) as {
+    changes: Array<{ field: string; from: string | null; to: string | null }>;
+  };
+  const backward = JSON.parse(compare("second", "first", "--json")) as {
+    changes: Array<{ field: string; from: string | null; to: string | null }>;
+  };
+
+  const fFields = forward.changes.map((c) => c.field);
+  const bFields = backward.changes.map((c) => c.field);
+  assert.deepEqual(fFields.sort(), ["file:.mcp.json", "file:CLAUDE.md"]);
+  assert.deepEqual(bFields.sort(), fFields);
+  assert.equal(fFields.includes("file:AGENTS.md"), false);
+  assert.equal(bFields.includes("file:AGENTS.md"), false);
+
+  assert.deepEqual(
+    forward.changes.find((c) => c.field === "file:.mcp.json"),
+    { field: "file:.mcp.json", from: "absent", to: shortHash("will-be-added") },
+  );
+  assert.deepEqual(
+    forward.changes.find((c) => c.field === "file:CLAUDE.md"),
+    { field: "file:CLAUDE.md", from: shortHash("will-be-removed"), to: "absent" },
+  );
+
+  for (const fc of forward.changes) {
+    const bc = backward.changes.find((c) => c.field === fc.field);
+    assert.ok(bc, `missing ${fc.field} in backward comparison`);
+    assert.equal(bc.from, fc.to, `${fc.field} from/to swap`);
+    assert.equal(bc.to, fc.from, `${fc.field} to/from swap`);
+  }
 });
