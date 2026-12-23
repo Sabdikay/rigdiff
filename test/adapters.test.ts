@@ -150,3 +150,88 @@ test("read-only Claude tools do not create edit evidence", () => {
     assert.deepEqual(event?.files, tool_name === "Edit" ? ["x.ts"] : undefined);
   }
 });
+
+test("headCommit unfolds multiline AI trailers without keeping addresses, URLs or continuation text", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "rig-trailers-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: dir, env: { ...process.env, HOME: dir, GIT_CONFIG_GLOBAL: path.join(dir, "empty"), GIT_CONFIG_NOSYSTEM: "1" },
+  });
+  git("init", "-q");
+  writeFileSync(path.join(dir, "file.txt"), "synthetic");
+  git("add", "file.txt");
+  const message = [
+    "Synthetic commit",
+    "",
+    "Co-Authored-By: Claude Opus",
+    "  5.5 <assistant@example.invalid>",
+    "Agent-Logs-Url: https://private.example.invalid/runs/42",
+    "  continuation-secret-marker",
+  ].join("\n");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", message);
+  const repo = findRepo(dir);
+  assert.ok(repo);
+  const commit = headCommit(repo);
+  assert.ok(commit);
+  assert.deepEqual(commit.aiTrailers, ["Co-Authored-By: Claude Opus 5.5", "Agent-Logs-Url"]);
+  assert.doesNotMatch(JSON.stringify(commit), /example\.invalid|https:|continuation-secret-marker/);
+});
+
+test("Claude NotebookEdit from nested cwd keeps one repo-relative path and drops cell content", () => {
+  const nested = { ...context, cwd: path.join(top, "packages", "app") };
+  const event = fromClaude(
+    {
+      session_id: "s",
+      hook_event_name: "PostToolUse",
+      tool_name: "NotebookEdit",
+      tool_input: {
+        notebook_path: "analysis.ipynb",
+        new_source: "print('private-cell-marker')",
+      },
+      tool_response: {
+        filePath: path.join(top, "packages", "app", "analysis.ipynb"),
+      },
+    },
+    nested,
+  );
+  assert.deepEqual(event?.files, ["packages/app/analysis.ipynb"]);
+  assert.doesNotMatch(JSON.stringify(event), /private-cell-marker/);
+
+  const inputOnly = fromClaude(
+    {
+      session_id: "s",
+      hook_event_name: "PostToolUse",
+      tool_name: "NotebookEdit",
+      tool_input: {
+        notebook_path: "input-only.ipynb",
+        new_source: "print('private-input-only-marker')",
+      },
+    },
+    nested,
+  );
+  assert.deepEqual(inputOnly?.files, ["packages/app/input-only.ipynb"]);
+  assert.doesNotMatch(JSON.stringify(inputOnly), /private-input-only-marker/);
+});
+
+test("Codex apply_patch ignores fake patch headers inside added and removed lines", () => {
+  const patch = [
+    "*** Begin Patch",
+    "*** Update File: src/real.ts",
+    "@@",
+    "+*** Add File: src/fake-added.ts",
+    "-*** Update File: src/fake-removed.ts",
+    "+const marker = 'private-line-marker';",
+    "*** End Patch",
+  ].join("\n");
+  const patched = fromCodex(
+    { session_id: "s", hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { patch } },
+    context,
+  );
+  assert.deepEqual(patched?.files, ["src/real.ts"]);
+  assert.doesNotMatch(JSON.stringify(patched), /fake-added|fake-removed|private-line-marker/);
+  const other = fromCodex(
+    { session_id: "s", hook_event_name: "PostToolUse", tool_name: "shell", tool_input: { patch } },
+    context,
+  );
+  assert.equal(other?.files, undefined);
+});
