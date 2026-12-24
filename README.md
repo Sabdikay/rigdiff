@@ -16,7 +16,7 @@ Last week it ran the tests. Today it doesn't.
 
 Maybe the model changed. Maybe a teammate edited one line in `AGENTS.md`. **Maybe the agent rewrote its own rules.**
 
-rigdiff is a change recorder for coding agents. Save your setup on a good day, then see exactly what moved and who moved it.
+rigdiff is a change recorder for coding agents. Save your setup on a good day, then see exactly what moved. With recording on, it also tells you when the agent did it.
 
 ![Demo. On a good day, rigdiff snapshot saves the setup. A week later the agent stops running the tests. rigdiff compare good shows that Claude Code edited AGENTS.md, changing "Run all tests before committing." to "Run tests when relevant.", and that a deploy skill was added.](docs/demo.gif)
 
