@@ -1,4 +1,5 @@
-import { countsToward, type ChangePoint, type Ledger, type Session, type Stretch, matchesSession, mixedFields, sessionForLink, revertedBy, rigOf, UNKNOWN } from "./ledger.ts";
+import { loadAgents } from "./agents.ts";
+import { countsToward, type ChangePoint, type Edit, type Ledger, type Session, type Stretch, matchesSession, mixedFields, sessionForLink, revertedBy, rigOf, UNKNOWN } from "./ledger.ts";
 import type { CommitRecord } from "./types.ts";
 
 const pad = (value: number): string => String(value).padStart(2, "0");
@@ -59,6 +60,19 @@ export function renderLog(ledger: Ledger, reverts: Map<string, string>, limit: n
   return lines.join("\n").trimEnd();
 }
 
+/** " · edited by Claude Code 2026-12-24 14:05 +01:00", or nothing without a record. */
+export function editedBy(edit: Edit | undefined): string {
+  if (!edit) return "";
+  const name = loadAgents().find((agent) => agent.id === edit.agent)?.name ?? edit.agent;
+  return ` · edited by ${name} ${time(edit.at)}`;
+}
+
+/** Color the changed lines of a comparison and stress who edited a file. Cyan and yellow stay distinct for color-blind readers. */
+export function paint(text: string): string {
+  return text.replace(/^ {4}([-+]) .*$/gm, (line, op: string) => `\u001b[${op === "-" ? 36 : 33}m${line}\u001b[39m`)
+    .replace(/^( {2}\S.* · )(edited by .*)$/gm, "$1\u001b[1m$2\u001b[22m");
+}
+
 function fieldLabel(field: string): string {
   if (field.startsWith("file:")) return field.slice(5);
   return (
@@ -93,7 +107,7 @@ export function renderChanges(points: ChangePoint[], totalSessions: number): str
     lines.push(`${point.agent} · ${time(point.at)} · session ${shortId(point.session)}${point.worktree ? ` · tree ${shortId(point.worktree)}` : ""}`);
     const width = Math.max(...point.changes.map((change) => fieldLabel(change.field).length), 6);
     for (const change of point.changes) {
-      lines.push(`  ${fieldLabel(change.field).padEnd(width)}  ${changeText(change.field, change.from, change.to)}`);
+      lines.push(`  ${fieldLabel(change.field).padEnd(width)}  ${changeText(change.field, change.from, change.to)}${editedBy(change.edit)}`);
     }
     if (point.changes.length >= 2) {
       lines.push(`  ${"note".padEnd(width)}  ${point.changes.length} changes at once: these counts cannot tell which one mattered.`);

@@ -4,6 +4,8 @@
 
 - `compare` shows the lines that changed in instruction files. `compare good` compares with the current setup.
 - Named snapshots keep a local copy of instruction files for this. Add `--no-text` to keep fingerprints only. Settings are never copied or shown.
+- With recording on, `compare` and `changes` say when an agent edited its own instructions, rules or skills.
+- Changed lines are colored in a terminal. Set `NO_COLOR` to turn that off.
 - Skills, subagents, rules, commands, output styles and nested instruction files are watched, in the project and in your home folder.
 - Each supported agent is one JSON file in `agents/`. Adding one needs no code.
 - A commit made up to 8 hours after the edit keeps its link to the session.

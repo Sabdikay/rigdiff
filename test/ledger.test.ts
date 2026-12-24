@@ -286,3 +286,16 @@ test("a skill added or removed between sessions is a change, a newly watched fil
     ["e", [{ field: "file:.claude/skills/y/SKILL.md", from: "absent", to: "3333" }]],
   ]);
 });
+
+test("a setup change says when an agent edited the file between the two sessions", () => {
+  const start = (id: string, minute: number, hash: string, worktree = "main") =>
+    event(id, t(minute), { event: "SessionStart", setup: { "AGENTS.md": hash }, worktree });
+  const points = changePoints(buildLedger([
+    start("a", 0, "aaaa"), event("a", t(1), { files: ["AGENTS.md"] }),
+    start("b", 10, "bbbb"),
+    start("c", 20, "cccc"),
+    event("x", t(25), { files: ["AGENTS.md"], worktree: "other" }),
+    start("d", 30, "dddd"),
+  ]), new Map());
+  assert.deepEqual(points.map((p) => p.changes[0]?.edit), [{ agent: "claude-code", at: t(1) }, undefined, undefined]);
+});

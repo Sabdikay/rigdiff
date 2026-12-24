@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="rigdiff">
 <rect width="64" height="64" rx="14" fill="#ff5a1f"/>
-<path d="M13 23H33V33C26.5 33 23.5 36.500 23.5 43V53H13Z" fill="#16181a"/>
-<path d="M46 11v20M36 21h20" fill="none" stroke="#fff" stroke-width="7.5"/>
+<path d="M21 52V25M21 39c0-8.5 4.5-13.5 12.5-13.5" fill="none" stroke="#16181a" stroke-width="9"/>
+<path d="M47 11v18M38 20h18" fill="none" stroke="#fff" stroke-width="7"/>
 </svg>

@@ -5,7 +5,7 @@ import { fromGemini } from "./adapters/gemini.ts";
 import { fromClaude } from "./adapters/claude.ts";
 import { fromCodex } from "./adapters/codex.ts";
 import { headCommit } from "./adapters/git.ts";
-import { renderChanges, renderLog, renderShow } from "./format.ts";
+import { paint, renderChanges, renderLog, renderShow } from "./format.ts";
 import { installState, planInstall, planUninstall, type Step } from "./install.ts";
 import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.ts";
 import { syncRepo } from "./resolve.ts";
@@ -172,7 +172,9 @@ function main(args: string[]): void {
     case "snapshot":
     case "compare": {
       const repo = openRepo();
-      console.log(runComparison(command, rest, repo, () => loadLedger(repo)));
+      const output = runComparison(command, rest, repo, () => loadLedger(repo));
+      const color = process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== "dumb" && !rest.includes("--json");
+      console.log(color ? paint(output) : output);
       return;
     }
     case "disable":

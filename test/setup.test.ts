@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { covers, isInstruction, scan, setupKeys } from "../src/setup.ts";
+import { byKey, covers, isInstruction, scan, setupKeys } from "../src/setup.ts";
 import { git } from "../src/util.ts";
 
 const SETUP_KEYS = setupKeys();
@@ -194,4 +194,9 @@ test("only prose counts as instructions whose text may be saved and shown", () =
     assert.ok(isInstruction(key), key);
   }
   for (const key of [".mcp.json", "~/.codex/config.toml", ".aider.conf.yml", "rules", ".env.md.bak"]) assert.ok(!isInstruction(key), key);
+});
+
+test("files are listed with main instructions first, then dot folders, settings and home files", () => {
+  const order = ["AGENTS.md", "api/AGENTS.md", ".claude/skills/a/SKILL.md", ".mcp.json", "~/.claude/CLAUDE.md", "~/.claude/settings.json"];
+  assert.deepEqual([...order].reverse().sort(byKey), order);
 });

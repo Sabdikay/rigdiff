@@ -12,11 +12,15 @@
 
 </div>
 
-Last week it ran the tests. Today it doesn't. Maybe the model changed. Maybe someone edited one line in `AGENTS.md`, or a new skill is steering it.
+Last week it ran the tests. Today it doesn't.
 
-rigdiff is a change recorder for coding agents. Save your setup on a good day, then see exactly what moved.
+Maybe the model changed. Maybe a teammate edited one line in `AGENTS.md`. **Maybe the agent rewrote its own rules.**
 
-![Terminal output of rigdiff compare good. AGENTS.md changed from "Run all tests before committing." to "Run tests when relevant." and a deploy skill was added.](docs/compare.svg)
+rigdiff is a change recorder for coding agents. Save your setup on a good day, then see exactly what moved and who moved it.
+
+![Demo. On a good day, rigdiff snapshot saves the setup. A week later the agent stops running the tests. rigdiff compare good shows that Claude Code edited AGENTS.md, changing "Run all tests before committing." to "Run tests when relevant.", and that a deploy skill was added.](docs/demo.gif)
+
+*Real output from a simulated session.*
 
 Runs on your machine. No account, no telemetry, no model calls, no dependencies.
 
@@ -43,9 +47,10 @@ Add the alias to your shell profile to keep it. To see it work in a few seconds 
 | | |
 | --- | --- |
 | **"It got dumber overnight"** | Rule your own setup in or out before you blame the model. |
+| **The agent rewrote its own rules** | With [recording](docs/RECORDING.md) on, see which agent edited `AGENTS.md`, a skill or a rule, and when. |
 | **A teammate edited the rules** | See which line changed, even in a nested `AGENTS.md`. |
-| **You're about to upgrade** | Save a baseline, upgrade, then test one change at a time. |
 | **A new skill is steering it** | See what was added to the project or to your home folder. |
+| **You're about to upgrade** | Save a baseline, upgrade, then test one change at a time. |
 
 ## What it watches
 
@@ -76,7 +81,7 @@ Pull requests written with a coding agent are welcome. [AGENTS.md](AGENTS.md) te
 
 ## Which setup produced this commit?
 
-Optional hooks connect Claude Code and Codex sessions to the commits they made, including the ones you later reverted.
+Optional hooks connect Claude Code and Codex sessions to the commits they made, including the ones you later reverted. They also note when an agent edits its own instructions.
 
 ```sh
 rigdiff init --agent claude          # preview
@@ -84,7 +89,7 @@ rigdiff init --agent claude --write  # install
 rigdiff changes
 ```
 
-Watch it find out why an app shows old data, in 56 seconds:
+Watch it look into why an app shows old data, in 56 seconds:
 
 https://github.com/user-attachments/assets/21460f89-ca59-4220-9ebb-e84919ddcc8c
 
@@ -112,3 +117,5 @@ The quickest contribution is [adding an agent](agents/README.md). After that, pi
 If rigdiff saved you an afternoon, a star helps the next person find it.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Responsible use](docs/USAGE.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Apache-2.0](LICENSE)
+
+<sub>rigdiff is an independent project. It is not affiliated with or endorsed by Anthropic, OpenAI, Google or any other vendor named here.</sub>

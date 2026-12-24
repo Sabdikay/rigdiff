@@ -29,6 +29,8 @@ Success returns one JSON object. A nonzero exit indicates an unavailable compari
 3. If two variables changed, test one at a time on the same small task. State what remains uncertain.
 4. Stop when the question is answered. Avoid polling, reading entire ledgers or uploading local reports.
 
+A change can carry `edit`, for example `{"agent":"claude-code","at":"2026-12-18T14:32:00.000Z"}`. That agent reported writing the file between the two moments. If it was you, tell the user. No `edit` means no record, not that a person did it.
+
 Snapshot JSON includes v, at, setup, watched, name and next. `watched` lists the names and patterns that were checked. A file they cover that is missing from `setup` was absent. A setup value is a 16-character fingerprint, null for absence or unknown for unavailability. Git endpoints use file-overlap evidence. Explicit sync can supply more observations at the cost of reading transcripts locally. Review [privacy](PRIVACY.md) first.
 
 ## When a snapshot and a branch share a name
