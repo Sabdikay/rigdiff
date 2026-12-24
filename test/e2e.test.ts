@@ -509,9 +509,32 @@ test("rigdiff without a command welcomes a newcomer and names the next step", (t
   assert.match(first, /Gemini CLI +1 file\n/);
   assert.match(first, /rigdiff snapshot --name good/);
   assert.match(first, /rigdiff help/);
+  assert.doesNotMatch(first, /rigdiff since/, "without commits there is no history to show");
   assert.doesNotMatch(first, /private rule|[a-f0-9]{16}/);
   assert.equal(existsSync(path.join(project, ".git", "rigdiff")), false, "looking writes nothing");
   run("snapshot", "--name", "before-upgrade");
   assert.match(run(), /Saved: before-upgrade[\s\S]*rigdiff compare before-upgrade/);
-  assert.match(run("help"), /Usage[\s\S]*rigdiff snapshot/);
+  assert.match(run("help"), /Usage[\s\S]*rigdiff since[\s\S]*rigdiff snapshot/);
+});
+
+test("a newcomer with nothing saved is sent to the Git history", (t) => {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rigdiff-newcomer-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, env }).status, 0);
+  const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: "utf8" });
+  const save = (text: string) => {
+    writeFileSync(path.join(root, "AGENTS.md"), text);
+    git("add", "AGENTS.md");
+    git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "rules");
+  };
+  git("init", "-q");
+  save("one\n");
+  save("two\n");
+  assert.match(run().stdout, /See what changed already: +rigdiff since "last week"/);
+  assert.match(run("since", "HEAD~1").stdout, /AGENTS\.md {2}changed in [\s\S]*- one\n {4}\+ two/);
+  const missing = run("compare", "good");
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /No snapshot or commit called "good"\. [\s\S]*rigdiff since "last week"/);
+  assert.match(run("compare", "HEAD~1").stderr, /rigdiff since HEAD~1/);
 });

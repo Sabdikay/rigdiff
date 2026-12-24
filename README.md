@@ -26,7 +26,19 @@ Runs on your machine. No account, no telemetry, no model calls, no dependencies.
 
 ## Try it
 
-In any Git project, with nothing to install. `npx rigdiff` on its own shows what it found and what to do next.
+In any Git project, with nothing to install or save first:
+
+```sh
+npx rigdiff since "last week"
+```
+
+```diff
+  AGENTS.md  changed in 3f2a91c by Sam, 2026-12-20: docs: tidy up
+-   Run all tests before committing.
++   Run tests when relevant.
+```
+
+That reads your Git history. To cover your home folder and files outside Git too, save a good day:
 
 ```sh
 npx rigdiff snapshot --name good   # on a day the agent behaves
@@ -43,6 +55,7 @@ To keep it, run `npm install -g rigdiff`. Then the command is just `rigdiff`. Yo
 | **The agent rewrote its own rules** | With [recording](docs/RECORDING.md) on, see which agent edited `AGENTS.md`, a skill or a rule, and when. |
 | **A teammate edited the rules** | See which line changed, even in a nested `AGENTS.md`. |
 | **A new skill is steering it** | See what was added to the project or to your home folder. |
+| **You're reviewing a branch** | `rigdiff since main` shows what it does to the agents' instructions. |
 | **You're about to upgrade** | Save a baseline, upgrade, then test one change at a time. |
 
 ## What it watches
@@ -94,6 +107,7 @@ https://github.com/user-attachments/assets/21460f89-ca59-4220-9ebb-e84919ddcc8c
 One call answers "what changed in my setup?" without loading transcripts:
 
 ```sh
+npx -y rigdiff since "last week" --json   # from Git, nothing saved needed
 npx -y rigdiff compare good --json   # fingerprints and field names, no file text
 npx -y rigdiff compare good          # the same, with changed lines
 ```

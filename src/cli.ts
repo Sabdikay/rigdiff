@@ -10,6 +10,7 @@ import { installState, isTemporary, planInstall, planUninstall, type Step } from
 import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.ts";
 import { syncRepo } from "./resolve.ts";
 import { scan } from "./setup.ts";
+import { runSince } from "./since.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
 import { welcome } from "./welcome.ts";
@@ -17,11 +18,12 @@ import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logErro
 import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
-const VERSION = "0.2.2";
+const VERSION = "0.2.3";
 
 const HELP = `rigdiff ${VERSION}: did your agent get worse, or did your setup change?
 
 Usage
+  rigdiff since ["last week" | COMMIT] [--json]        Show setup changes from Git. Works with nothing saved
   rigdiff snapshot [--name NAME [--no-text]] [--json]  Save today's setup. --no-text keeps fingerprints only
   rigdiff compare FROM [TO] [--plan] [--json]          Show what changed since a name or git:REF. TO defaults to current
   rigdiff privacy                                      Inspect local recording and size limits
@@ -173,10 +175,14 @@ function main(args: string[]): void {
     case "hook":
       runHook(rest[0]);
       return;
+    case "since":
     case "snapshot":
     case "compare": {
       const repo = openRepo();
-      const output = runComparison(command, rest, repo, () => loadLedger(repo));
+      const load = () => loadLedger(repo);
+      const output = command === "since"
+        ? runSince(rest, repo, load, isTemporary() ? "npx rigdiff" : "rigdiff")
+        : runComparison(command, rest, repo, load);
       const color = process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== "dumb" && !rest.includes("--json");
       console.log(color ? paint(output) : output);
       return;
