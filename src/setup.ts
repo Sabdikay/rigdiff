@@ -144,7 +144,10 @@ function walk(base: string, pattern: string): string[] | undefined {
       if (item.isDirectory()) {
         if (item.name === "node_modules" || item.name === ".git") continue;
         if (depth >= MAX_DEPTH || !visit(child, depth + 1)) return false;
-      } else if (matches.test(child) || item.isSymbolicLink()) found.push(child);
+      } else if (matches.test(child) || (item.isSymbolicLink() && !path.extname(item.name))) {
+        // A linked folder is not followed. Listing it makes the gap visible as unknown.
+        found.push(child);
+      }
     }
     return true;
   };

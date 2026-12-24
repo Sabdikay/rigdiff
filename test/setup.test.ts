@@ -175,10 +175,12 @@ test("a folder with too many files, or behind a link, is unknown rather than emp
   for (let i = 0; i <= 500; i++) writeFileSync(path.join(commands, i + ".md"), "x");
   mkdirSync(path.join(top, ".claude", "skills"));
   symlinkSync(commands, path.join(top, ".claude", "skills", "linked"));
+  symlinkSync(commands, path.join(top, ".claude", "skills", "logo.png"));
   const { setup, watched } = scan(top, env);
   assert.equal(setup[".claude/commands/**/*.md"], "unknown");
   assert.equal(watched.includes(".claude/commands/**/*.md"), false);
   assert.equal(setup[".claude/skills/linked"], "unknown");
+  assert.equal(".claude/skills/logo.png" in setup, false, "a link that cannot be a watched file or a folder is ignored");
 });
 
 test("covers tells a removed file from one that was never watched", () => {
