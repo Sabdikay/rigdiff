@@ -6,17 +6,18 @@ import { fromClaude } from "./adapters/claude.ts";
 import { fromCodex } from "./adapters/codex.ts";
 import { headCommit } from "./adapters/git.ts";
 import { paint, renderChanges, renderLog, renderShow } from "./format.ts";
-import { installState, planInstall, planUninstall, type Step } from "./install.ts";
+import { installState, isTemporary, planInstall, planUninstall, type Step } from "./install.ts";
 import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.ts";
 import { syncRepo } from "./resolve.ts";
 import { scan } from "./setup.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
+import { welcome } from "./welcome.ts";
 import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
 import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 
 const HELP = `rigdiff ${VERSION}: did your agent get worse, or did your setup change?
 
@@ -166,6 +167,9 @@ function main(args: string[]): void {
     fail("Usage: rigdiff " + command);
   }
   switch (command) {
+    case undefined:
+      console.log(welcome(findRepo(process.cwd()), isTemporary() ? "npx rigdiff" : "rigdiff"));
+      return;
     case "hook":
       runHook(rest[0]);
       return;
@@ -284,7 +288,6 @@ function main(args: string[]): void {
     case "-v":
       process.stdout.write(`${VERSION}\n`);
       return;
-    case undefined:
     case "help":
     case "--help":
     case "-h":

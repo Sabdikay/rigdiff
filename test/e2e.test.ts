@@ -486,3 +486,32 @@ test("log validates -n before loading the ledger and honors valid positive limit
   assert.match(defaulted.stdout, /sess-one/);
   assert.match(defaulted.stdout, /sess-two/);
 });
+
+test("rigdiff without a command welcomes a newcomer and names the next step", (t) => {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rigdiff-welcome-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = path.join(root, "project");
+  mkdirSync(project);
+  const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
+  const run = (...args: string[]) => {
+    const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, env, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  assert.match(run(), /Open a Git project first/);
+  spawnSync("git", ["init", "-q"], { cwd: project, env });
+  assert.match(run(), /No setup files found yet/);
+  writeFileSync(path.join(project, "AGENTS.md"), "private rule\n");
+  writeFileSync(path.join(project, "GEMINI.md"), "x\n");
+  const first = run();
+  assert.match(first, /Claude Code +1 file\n/);
+  assert.match(first, /Codex CLI +1 file\n/);
+  assert.match(first, /Gemini CLI +1 file\n/);
+  assert.match(first, /rigdiff snapshot --name good/);
+  assert.match(first, /rigdiff help/);
+  assert.doesNotMatch(first, /private rule|[a-f0-9]{16}/);
+  assert.equal(existsSync(path.join(project, ".git", "rigdiff")), false, "looking writes nothing");
+  run("snapshot", "--name", "before-upgrade");
+  assert.match(run(), /Saved: before-upgrade[\s\S]*rigdiff compare before-upgrade/);
+  assert.match(run("help"), /Usage[\s\S]*rigdiff snapshot/);
+});

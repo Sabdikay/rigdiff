@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.2.2
+
+- Running `rigdiff` or `npx rigdiff` without a command now shows which agent setups it found and the next step. The full list of commands moved to `rigdiff help`.
+
 ## 0.2.1
 
 - `init` refuses to install hooks when rigdiff runs through `npx`, because that folder is temporary. Install rigdiff first with `npm install -g rigdiff`.

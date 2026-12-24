@@ -310,8 +310,13 @@ function gitStep(repo: Repo, command: string, remove = false): Step {
 // npx, pnpm dlx and bunx run from a cache that is cleaned up later. A hook must outlive that.
 const TEMPORARY = /[\\/](_npx|dlx|dlx-[^\\/]*|bunx-[^\\/]*)[\\/]/;
 
+/** Whether rigdiff runs from a package runner's cache instead of a real installation. */
+export function isTemporary(script = process.argv[1] ?? ""): boolean {
+  return TEMPORARY.test(realpath(script));
+}
+
 export function planInstall(repo: Repo, agents: ("claude" | "codex" | "gemini")[], script?: string): Step[] {
-  if (TEMPORARY.test(realpath(script ?? process.argv[1] ?? ""))) {
+  if (isTemporary(script)) {
     throw new Error("npx runs rigdiff from a temporary folder, so hooks would stop working later. " +
       "Install it first with: npm install -g rigdiff");
   }
