@@ -1,8 +1,28 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { renderChanges, renderLog, renderShow, time } from "../src/format.ts";
 import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts";
 import type { CommitRecord } from "../src/types.ts";
+
+test("time distinguishes repeated local minutes and includes the UTC offset", () => {
+  const timesIn = (zone: string) => {
+    const script = `
+      import { time } from "../src/format.ts";
+      console.log(time("2026-11-01T05:30:00Z"));
+      console.log(time("2026-11-01T06:30:00Z"));
+    `;
+    return execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+      cwd: import.meta.dirname,
+      env: { ...process.env, TZ: zone },
+      encoding: "utf8",
+    }).trim().split(/\r?\n/);
+  };
+
+  assert.deepEqual(timesIn("America/New_York"), ["2026-11-01 01:30 -04:00", "2026-11-01 01:30 -05:00"]);
+  assert.deepEqual(timesIn("UTC"), ["2026-11-01 05:30 +00:00", "2026-11-01 06:30 +00:00"]);
+  assert.deepEqual(timesIn("Asia/Kathmandu"), ["2026-11-01 11:15 +05:45", "2026-11-01 12:15 +05:45"]);
+});
 
 test("changes notes several changes at once and an open after-stretch", () => {
   const threeChangesOpen: ChangePoint = {
