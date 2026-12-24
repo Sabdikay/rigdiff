@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { fingerprint, SETUP_KEYS } from "../src/setup.ts";
+import { covers, isInstruction, scan, setupKeys } from "../src/setup.ts";
+import { git } from "../src/util.ts";
+
+const SETUP_KEYS = setupKeys();
+const fingerprint = (top: string, env: NodeJS.ProcessEnv) => scan(top, env).setup;
 
 function fixture(t: TestContext) {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rig-setup-")));
@@ -11,6 +15,7 @@ function fixture(t: TestContext) {
   const top = path.join(root, "repo");
   const env = { HOME: root, CODEX_HOME: path.join(root, "x"), CLAUDE_CONFIG_DIR: path.join(root, "c") };
   for (const dir of [top, env.CODEX_HOME, env.CLAUDE_CONFIG_DIR]) mkdirSync(dir);
+  git(["init", "-q", "--template="], top);
   return { top, env };
 }
 
@@ -55,14 +60,14 @@ test("setup discovery ignores unsupported files and reacts only to allowlisted e
   const supported = path.join(top, "AGENTS.md");
   const dotenv = path.join(top, ".env");
   const backup = path.join(top, ".claude", "settings.json.bak");
-  const nested = path.join(top, "docs", "AGENTS.md");
+  const lookalike = path.join(top, "docs", "AGENTS.md.txt");
   mkdirSync(path.dirname(backup), { recursive: true });
-  mkdirSync(path.dirname(nested), { recursive: true });
+  mkdirSync(path.dirname(lookalike), { recursive: true });
 
   writeFileSync(supported, "root-instructions-v1");
   writeFileSync(dotenv, "SECRET=initial");
   writeFileSync(backup, "{}");
-  writeFileSync(nested, "nested-instructions-v1");
+  writeFileSync(lookalike, "notes-v1");
 
   const initial = fingerprint(top, env);
   assert.deepEqual(Object.keys(initial), SETUP_KEYS);
@@ -71,7 +76,7 @@ test("setup discovery ignores unsupported files and reacts only to allowlisted e
   // Modify unsupported files: every fingerprint must remain identical.
   writeFileSync(dotenv, "SECRET=changed");
   writeFileSync(backup, '{"backup": true}');
-  writeFileSync(nested, "nested-instructions-v2");
+  writeFileSync(lookalike, "notes-v2");
   assert.deepEqual(fingerprint(top, env), initial);
 
   // Modify the supported root file: exactly one key must change.
@@ -141,4 +146,52 @@ test("empty setup file keeps a stable hash distinct from absence across delete a
   const recreated = fingerprint(top, env);
   assert.equal(recreated["AGENTS.md"], created["AGENTS.md"]);
   unrelated(before, recreated);
+});
+
+test("nested instructions, skills, subagents and rules are found, ignored folders are not", (t) => {
+  const { top, env } = fixture(t);
+  const put = (file: string) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "x");
+  };
+  for (const file of [
+    ".gitignore", "api/AGENTS.md", "api/v2/CLAUDE.md", "node_modules/pkg/AGENTS.md",
+    ".claude/skills/deploy/SKILL.md", ".claude/skills/deploy/run.sh", ".claude/agents/reviewer.md",
+    ".claude/rules/team/style.md", ".claude/commands/ship.md",
+  ]) put(path.join(top, file));
+  writeFileSync(path.join(top, ".gitignore"), "node_modules/\n.claude/skills/\n");
+  put(path.join(env.CLAUDE_CONFIG_DIR, "skills/mine/SKILL.md"));
+  const found = Object.entries(fingerprint(top, env)).filter(([, hash]) => hash).map(([key]) => key);
+  assert.deepEqual(found.sort(), [
+    ".claude/agents/reviewer.md", ".claude/commands/ship.md", ".claude/rules/team/style.md",
+    ".claude/skills/deploy/SKILL.md", "api/AGENTS.md", "api/v2/CLAUDE.md", "~/.claude/skills/mine/SKILL.md",
+  ]);
+});
+
+test("a folder with too many files, or behind a link, is unknown rather than empty", { skip: process.platform === "win32" }, (t) => {
+  const { top, env } = fixture(t);
+  const commands = path.join(top, ".claude", "commands");
+  mkdirSync(commands, { recursive: true });
+  for (let i = 0; i <= 500; i++) writeFileSync(path.join(commands, i + ".md"), "x");
+  mkdirSync(path.join(top, ".claude", "skills"));
+  symlinkSync(commands, path.join(top, ".claude", "skills", "linked"));
+  symlinkSync(commands, path.join(top, ".claude", "skills", "logo.png"));
+  const { setup, watched } = scan(top, env);
+  assert.equal(setup[".claude/commands/**/*.md"], "unknown");
+  assert.equal(watched.includes(".claude/commands/**/*.md"), false);
+  assert.equal(setup[".claude/skills/linked"], "unknown");
+  assert.equal(".claude/skills/logo.png" in setup, false, "a link that cannot be a watched file or a folder is ignored");
+});
+
+test("covers tells a removed file from one that was never watched", () => {
+  const watched = ["AGENTS.md", "**/CLAUDE.md", ".claude/skills/**/SKILL.md"];
+  for (const key of ["AGENTS.md", "CLAUDE.md", "a/b/CLAUDE.md", ".claude/skills/x/SKILL.md"]) assert.ok(covers(watched, key), key);
+  for (const key of ["a/AGENTS.md", "xCLAUDE.md", ".claude/skills/x/run.sh", ".cursorrules"]) assert.ok(!covers(watched, key), key);
+});
+
+test("only prose counts as instructions whose text may be saved and shown", () => {
+  for (const key of ["AGENTS.md", ".cursor/rules/style.mdc", ".cursorrules", "api/.windsurfrules", ".goosehints", "~/.claude/CLAUDE.md"]) {
+    assert.ok(isInstruction(key), key);
+  }
+  for (const key of [".mcp.json", "~/.codex/config.toml", ".aider.conf.yml", "rules", ".env.md.bak"]) assert.ok(!isInstruction(key), key);
 });

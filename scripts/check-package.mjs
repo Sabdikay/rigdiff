@@ -15,7 +15,9 @@ try {
   const file = packed.filename;
   const modules = readdirSync("src", { recursive: true }).filter(f => f.endsWith(".ts"))
     .map(f => "dist/" + f.slice(0, -3) + ".js");
-  const expected = [...modules, "package.json", "README.md", "LICENSE", "docs/PRIVACY.md"];
+  const agents = readdirSync("agents").filter(f => f.endsWith(".json")).map(f => "agents/" + f);
+  // npm includes every README next to a listed file.
+  const expected = [...modules, ...agents, "agents/README.md", "package.json", "README.md", "LICENSE", "docs/PRIVACY.md"];
   assert.deepEqual(packed.files.map(f => f.path).sort(), expected.sort(), "Unexpected package contents");
   assert.equal(file, "rigdiff-" + pkg.version + ".tgz");
   writeFileSync(join(project, "package.json"), '{"private":true}');
@@ -28,6 +30,7 @@ try {
   assert.ok(!existsSync(join(project, ".git", "rigdiff")));
   run(cli, ["snapshot", "--name", "before"]);
   writeFileSync(join(project, "AGENTS.md"), "Run tests.\n");
+  assert.match(run(cli, ["compare", "before"]), /AGENTS\.md  added/);
   const plan = JSON.parse(run(cli, ["compare", "before", "current", "--plan", "--json"]));
   assert.ok(plan.changes.some(change => change.field === "file:AGENTS.md"));
   run(cli, ["init", "--agent", "claude", "--write"]);

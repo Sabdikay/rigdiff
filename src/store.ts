@@ -120,6 +120,7 @@ function validRow(row: Record<string, unknown>): boolean {
   return row.kind === "event" && typeof row.event === "string" &&
     optional(["turn", "model", "fromModel", "effort", "permission", "source", "tool", "promptSha", "transcript", "subagent"]) &&
     (row.files === undefined || strings(row.files)) &&
+    (row.watched === undefined || strings(row.watched)) &&
     (setup === undefined || (setup !== null && typeof setup === "object" && !Array.isArray(setup) &&
       Object.values(setup).every(v => v === null || typeof v === "string")));
 }

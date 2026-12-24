@@ -1,9 +1,8 @@
 {
   "name": "rigdiff",
-  "version": "0.1.0",
-  "description": "A local change-history debugger for AI coding agents: what changed in my setup, and what happened afterwards?",
+  "version": "0.2.0",
+  "description": "Did your coding agent get worse, or did your setup change? A change recorder for AGENTS.md, CLAUDE.md, skills and settings.",
   "license": "Apache-2.0",
-  "private": true,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Sabdikay/rigdiff.git"
@@ -16,6 +15,7 @@
   },
   "files": [
     "dist",
+    "agents/*.json",
     "README.md",
     "LICENSE",
     "docs/PRIVACY.md"
@@ -24,6 +24,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "prepublishOnly": "npm run check",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
@@ -33,7 +34,11 @@
   },
   "keywords": [
     "ai",
+    "ai-agents",
     "coding-agents",
+    "agents-md",
+    "claude-md",
+    "agent-skills",
     "gemini-cli",
     "configuration-drift",
     "claude-code",

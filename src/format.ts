@@ -1,4 +1,4 @@
-import { type ChangePoint, type Ledger, type Session, type Stretch, matchesSession, mixedFields, sessionForLink, revertedBy, rigOf, UNKNOWN } from "./ledger.ts";
+import { countsToward, type ChangePoint, type Ledger, type Session, type Stretch, matchesSession, mixedFields, sessionForLink, revertedBy, rigOf, UNKNOWN } from "./ledger.ts";
 import type { CommitRecord } from "./types.ts";
 
 const pad = (value: number): string => String(value).padStart(2, "0");
@@ -13,6 +13,7 @@ export function time(iso: string): string {
 
 export const short = (sha: string): string => sha.slice(0, 7);
 const shortId = (id: string): string => id.slice(0, 8);
+const gap = (minutes: number): string => (minutes < 90 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`);
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** "2.1.345 · claude-opus-5-5 · effort high · acceptEdits", leaving out unknowns. */
@@ -27,7 +28,7 @@ export function rigLine(session: Session): string {
   if (rig.approval !== UNKNOWN) parts.push(`approval ${rig.approval}`);
   if (rig.sandbox !== UNKNOWN) parts.push(`sandbox ${rig.sandbox}`);
   const mixed = mixedFields(session);
-  if (mixed.length) parts.push(`mixed session (${mixed.join(", ")}), excluded from outcome counts`);
+  if (mixed.length) parts.push(`mixed session (${mixed.join(", ")})${countsToward(session) ? "" : ", excluded from outcome counts"}`);
   return parts.join(" · ");
 }
 
@@ -135,11 +136,11 @@ export function renderShow(
     const session = sessionForLink(ledger, link);
     if (!session) continue;
     const shared = link.files;
-    const why = link.strength !== "weak" ? `${link.strength}: edited ${shared.slice(0, 3).join(", ")}${shared.length > 3 ? ` … and ${shared.length - 3} more` : ""}` : "weak: nearby activity only";
+    const why = link.strength !== "weak" ? `${link.strength}: edited ${shared.slice(0, 3).join(", ")}${shared.length > 3 ? ` … and ${shared.length - 3} more` : ""}${link.gapMinutes ? `, ${gap(link.gapMinutes)} before the commit` : ""}` : "weak: nearby activity only";
     lines.push(`  ${session.agent} ${shortId(session.id)} (${why})`);
     lines.push(`    rig ${rigLine(session)}`);
   }
-  lines.push("File matches show prior edits within 30 minutes. Human edits may also be present.");
-  lines.push("Rig values summarize entire sessions. Weak, ambiguous and mixed sessions do not count toward outcomes.");
+  lines.push("File matches show edits made up to 8 hours before the commit. Human edits may also be present.");
+  lines.push("Rig values summarize entire sessions. Weak and ambiguous links do not count toward outcomes. Neither do mixed sessions, unless only the permission mode varied.");
   return lines.join("\n");
 }

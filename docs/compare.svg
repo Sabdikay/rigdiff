@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 452" role="img" aria-labelledby="title desc">
+<title id="title">rigdiff compare good</title>
+<desc id="desc">Terminal output. Two changes since the snapshot named good. In AGENTS.md, "Run all tests before committing." became "Run tests when relevant." A skill file, .claude/skills/deploy/SKILL.md, was added. Next: undo one change, then repeat the same small task.</desc>
+<rect width="1000" height="452" rx="16" fill="#16181a"/>
+<g fill="#4a5154"><circle cx="36" cy="34" r="7"/><circle cx="60" cy="34" r="7"/><circle cx="84" cy="34" r="7"/></g>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="22" fill="#e9eceb" xml:space="preserve">
+<text x="36" y="92"><tspan fill="#8d9699">$</tspan> rigdiff compare good</text>
+<text x="36" y="142">good → current · <tspan fill="#ff8a5c" font-weight="bold">2 changes</tspan></text>
+<text x="62" y="184" font-weight="bold">AGENTS.md<tspan fill="#8d9699" font-weight="normal">  changed</tspan></text>
+<rect x="76" y="201" width="888" height="34" rx="5" fill="#8fc1ff" opacity=".13"/>
+<rect x="76" y="239" width="888" height="34" rx="5" fill="#ff5a1f" opacity=".17"/>
+<text x="90" y="225" fill="#a9d0ff">- Run all tests before committing.</text>
+<text x="90" y="263" fill="#ffab86">+ Run tests when relevant.</text>
+<text x="62" y="312" font-weight="bold">.claude/skills/deploy/SKILL.md<tspan fill="#ff8a5c" font-weight="normal">  added</tspan></text>
+<text x="36" y="366">Next: undo one change, then repeat the same small task.</text>
+<text x="36" y="404" fill="#8d9699">A change is a lead to test, not proof of a cause.</text>
+</g>
+</svg>

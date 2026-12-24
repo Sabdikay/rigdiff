@@ -33,3 +33,11 @@ Use `good first issue` for small, independently testable changes and `help wante
 Before merging, review the latest diff, verify all expected checks ran on the current revision, and inspect any changes to workflow permissions, hook ownership, stored fields or deletion behavior. Ask for evidence when a patch claims agent compatibility. A passing fixture establishes behavior for that input. Require a separate live check for a version-specific compatibility claim. Leave the merge decision to a maintainer.
 
 For each release, try the demo from a clean checkout and test install, capture and uninstall in a disposable repo with existing hooks. Check for unexpected files and review the privacy documentation against the actual changes.
+
+## Review a new agent file
+
+A pull request that adds `agents/<id>.json` should change nothing else. Open the `docs` link and confirm each path is there. Reject paths to credentials, history, logs or caches even if the test passes. Every path is read on users' machines, so treat a new one like code.
+
+## Publish to npm
+
+`npm publish` runs the full check first. Sign in with `npm login`, publish from a clean checkout of the tagged release, then confirm `npx rigdiff --version` in an empty folder.

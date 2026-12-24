@@ -9,20 +9,20 @@ import { renderChanges, renderLog, renderShow } from "./format.ts";
 import { installState, planInstall, planUninstall, type Step } from "./install.ts";
 import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.ts";
 import { syncRepo } from "./resolve.ts";
-import { fingerprint } from "./setup.ts";
+import { scan } from "./setup.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
 import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
 import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
-const HELP = `rigdiff ${VERSION}: what changed in my AI coding setup, and what happened afterwards?
+const HELP = `rigdiff ${VERSION}: did your agent get worse, or did your setup change?
 
 Usage
-  rigdiff snapshot [--name NAME] [--json]             Fingerprint current setup files, optionally save a baseline
-  rigdiff compare FROM TO [--plan] [--json]             Compare a name, current or git:REF and optionally suggest checks
+  rigdiff snapshot [--name NAME [--no-text]] [--json]  Save today's setup. --no-text keeps fingerprints only
+  rigdiff compare FROM [TO] [--plan] [--json]          Show what changed since a name or git:REF. TO defaults to current
   rigdiff privacy                                      Inspect local recording and size limits
   rigdiff disable | enable                             Pause or resume automatic recording across worktrees
   rigdiff purge [--write]                              Preview or delete events and errors, then leave paused
@@ -98,7 +98,7 @@ function runHook(target: string | undefined): void {
     const context = { cwd, top: repo.top, now: nowIso() };
     const entry = target === "gemini" ? fromGemini(payload, context) : target === "claude" ? fromClaude(payload, context) : fromCodex(payload, context);
     if (!entry) return;
-    if (entry.event === "SessionStart") entry.setup = fingerprint(repo.top);
+    if (entry.event === "SessionStart") Object.assign(entry, scan(repo.top));
     append(repo, entry);
   } catch (error) {
     logError(repo, `hook ${target}`, error);

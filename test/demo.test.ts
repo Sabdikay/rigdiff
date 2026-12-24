@@ -22,6 +22,7 @@ test("demo compares setup files, reports an explicit revert and cleans up", (t) 
   assert.match(output, /rigdiff compare git:HEAD~1 git:HEAD --plan[\s\S]*Investigation plan[\s\S]*effort \(changed\)[\s\S]*AGENTS\.md \(modified\)/);
   const comparison = output.split("$ rigdiff compare baseline current")[1]?.split("$ rigdiff changes")[0];
   assert.match(comparison ?? "", /AGENTS\.md/);
+  assert.match(output, /git:HEAD --plan[\s\S]*AGENTS\.md {2}changed\n {4}- Run cache tests[^\n]*\n {4}\+ Run all tests/, "text saved in any snapshot is reused");
   assert.match(output, /effort +high → medium/);
   assert.match(output, /before +1 session · 1 linked commit · 0 reverted/);
   assert.match(output, /after +1 session · 1 linked commit · 1 reverted/);

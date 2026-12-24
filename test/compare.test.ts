@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
@@ -31,7 +31,9 @@ test("snapshot preview and named comparison work before installation", (t) => {
   writeFileSync(file, "private instructions");
   assert.doesNotMatch(save(), /private instructions/);
   assert.equal(existsSync(repo.dir), false);
-  const baseline = JSON.parse(save("--name", "known-good", "--json"));
+  const output = save("--name", "known-good", "--no-text", "--json");
+  assert.doesNotMatch(output, /private instructions/);
+  const baseline = JSON.parse(output);
   assert.match(baseline.setup["AGENTS.md"], /^[a-f0-9]{16}$/);
   assert.doesNotMatch(readFileSync(path.join(repo.dir, "snapshots/known-good.json"), "utf8"), /private instructions/);
   assert.match(compare("known-good", "current"), /No observed differences/);
@@ -193,4 +195,82 @@ test("backward comparison swaps from/to for added and removed setup files and om
     assert.equal(bc.from, fc.to, `${fc.field} from/to swap`);
     assert.equal(bc.to, fc.from, `${fc.field} to/from swap`);
   }
+});
+
+test("a named snapshot shows the lines that changed in instruction files", (t) => {
+  const { root, save, compare } = sandbox(t);
+  const file = path.join(root, "AGENTS.md");
+  writeFileSync(file, "# Rules\nRun all tests before committing.\nUse tabs.\n");
+  save("--name", "good");
+  writeFileSync(file, "# Rules\nRun tests when relevant.\nUse tabs.\n");
+  const output = compare("good", "current");
+  assert.match(output, /good → current · 1 change\n/);
+  assert.match(output, /AGENTS\.md {2}changed\n {4}- Run all tests before committing\.\n {4}\+ Run tests when relevant\.\n/);
+  assert.doesNotMatch(output, /Use tabs|[a-f0-9]{16}/);
+  assert.equal(compare("good"), output, "current is the default second side");
+  assert.doesNotMatch(compare("good", "current", "--json"), /tests/, "JSON stays free of file text");
+});
+
+test("settings are never copied into a snapshot or shown", (t) => {
+  const { root, repo, save, compare } = sandbox(t);
+  const file = path.join(root, ".mcp.json");
+  writeFileSync(file, '{"token":"hunter2"}');
+  save("--name", "good");
+  assert.doesNotMatch(readFileSync(path.join(repo.dir, "snapshots/good.json"), "utf8"), /hunter2/);
+  writeFileSync(file, '{"token":"hunter3"}');
+  const output = compare("good", "current");
+  assert.match(output, /\.mcp\.json {2}changed \(settings can hold secrets, so contents are not shown\)/);
+  assert.doesNotMatch(output, /hunter/);
+});
+
+test("earlier text comes from Git history when the snapshot has none, and is admitted missing otherwise", (t) => {
+  const { root, save, compare } = sandbox(t);
+  const file = path.join(root, "AGENTS.md");
+  const commit = (text: string) => {
+    writeFileSync(file, text);
+    git(["add", "."], root);
+    git(["-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "rules"], root);
+  };
+  commit("first\n");
+  save("--name", "tracked", "--no-text");
+  commit("second\n");
+  commit("third\n");
+  assert.match(compare("tracked", "current"), /- first\n {4}\+ third/);
+  writeFileSync(file, "never committed\n");
+  save("--name", "untracked", "--no-text");
+  writeFileSync(file, "third\n");
+  assert.match(compare("untracked", "current"), /AGENTS\.md {2}changed \(earlier text was not saved\)/);
+});
+
+test("a new skill shows up, a file the snapshot never watched does not pretend to be new", (t) => {
+  const { root, repo, save, compare } = sandbox(t);
+  save("--name", "good");
+  const skill = path.join(root, ".claude/skills/deploy/SKILL.md");
+  mkdirSync(path.dirname(skill), { recursive: true });
+  writeFileSync(skill, "Deploy on green.\n");
+  assert.match(compare("good", "current"), /\.claude\/skills\/deploy\/SKILL\.md {2}added\n/);
+  // A snapshot from 0.1.0 lists a fixed set of files and nothing about what it watched.
+  writeFileSync(path.join(repo.dir, "snapshots/legacy.json"), JSON.stringify({ v: 1, at: "2026-12-20T00:00:00Z", setup: { "AGENTS.md": null } }));
+  const legacy = JSON.parse(compare("legacy", "current", "--json"));
+  assert.deepEqual(legacy.changes, []);
+  assert.ok(legacy.unknown.includes("file:.claude/skills/deploy/SKILL.md"));
+});
+
+test("a folder that could not be listed is reported as unknown, not as no difference", (t) => {
+  const { root, save, compare } = sandbox(t);
+  save("--name", "good");
+  const commands = path.join(root, ".claude/commands");
+  mkdirSync(commands, { recursive: true });
+  for (let i = 0; i <= 500; i++) writeFileSync(path.join(commands, i + ".md"), "x");
+  const result = JSON.parse(compare("good", "--json"));
+  assert.ok(result.unknown.includes("file:.claude/commands/**/*.md"));
+  assert.deepEqual(result.changes, []);
+});
+
+test("comparing snapshots leaves session-only settings out of the text and keeps them in JSON", (t) => {
+  const { root, save, compare } = sandbox(t);
+  save("--name", "good");
+  writeFileSync(path.join(root, "AGENTS.md"), Buffer.alloc(2_000_001));
+  assert.match(compare("good"), /^good → current\nNo observed differences\.\nUnknown: AGENTS\.md\n/);
+  assert.ok(JSON.parse(compare("good", "--json")).unknown.includes("model"));
 });

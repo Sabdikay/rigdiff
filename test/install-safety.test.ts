@@ -40,6 +40,17 @@ function apply(steps: Step[]) {
   for (const step of steps) step.apply?.();
 }
 
+test("a refused post-commit hook says which line to add by hand", (t) => {
+  const { git, install, hook } = fixture(t);
+  const line = /add this line to your own post-commit hook: rigdiff hook git >\/dev\/null 2>&1 \|\| true/;
+  git("config", "core.hooksPath", ".husky/_");
+  assert.match(install().at(-1)?.detail ?? "", line);
+  git("config", "--unset", "core.hooksPath");
+  mkdirSync(path.dirname(hook), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\necho mine\n");
+  assert.match(install().at(-1)?.detail ?? "", line);
+});
+
 test("global core.hooksPath never receives a shared post-commit hook", (t) => {
   const { root, git, install, uninstall } = fixture(t);
   const shared = path.join(root, "home", "shared");
