@@ -87,7 +87,7 @@ export function byKey(a: string, b: string): number {
 
 /** Prose the agent reads. Settings stay out because they can hold credentials. */
 export function isInstruction(key: string): boolean {
-  return /\.(md|mdc)$/.test(key);
+  return /(\.(md|mdc)|(^|\/)\.\w+(rules|hints))$/.test(key);
 }
 
 /** Files watched by exact name, so their absence is always reported. */

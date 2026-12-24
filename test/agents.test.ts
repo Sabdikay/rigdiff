@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
@@ -32,8 +32,9 @@ test("every file in agents/ is loaded", () => {
 });
 
 // Contributors add one JSON file. This checks each path in it, so no new test is needed.
-for (const agent of loadAgents()) {
-  test(`agents/${agent.id}.json: rigdiff notices a change to every listed file`, (t) => {
+for (const name of files) {
+  test(`agents/${name}: rigdiff notices a change to every listed file`, (t) => {
+    const agent = parseAgent(name.slice(0, -5), JSON.parse(readFileSync(new URL(name, folder), "utf8")));
     const { top, env } = sandbox(t);
     const cases = [
       ...agent.project.map((pattern) => ({ key: example(pattern), file: path.join(top, example(pattern)) })),

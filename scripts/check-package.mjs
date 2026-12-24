@@ -16,7 +16,8 @@ try {
   const modules = readdirSync("src", { recursive: true }).filter(f => f.endsWith(".ts"))
     .map(f => "dist/" + f.slice(0, -3) + ".js");
   const agents = readdirSync("agents").filter(f => f.endsWith(".json")).map(f => "agents/" + f);
-  const expected = [...modules, ...agents, "package.json", "README.md", "LICENSE", "docs/PRIVACY.md"];
+  // npm includes every README next to a listed file.
+  const expected = [...modules, ...agents, "agents/README.md", "package.json", "README.md", "LICENSE", "docs/PRIVACY.md"];
   assert.deepEqual(packed.files.map(f => f.path).sort(), expected.sort(), "Unexpected package contents");
   assert.equal(file, "rigdiff-" + pkg.version + ".tgz");
   writeFileSync(join(project, "package.json"), '{"private":true}');

@@ -18,7 +18,7 @@ Try it with a harmless instruction change in a throwaway project first. This wri
 
 ## Optional local development dependency
 
-Use this route if the project benefits from a repeatable local command. This is a private npm package in the source tree. Build your own archive from a reviewed revision. No registry release is required.
+Use this route if the project benefits from a repeatable local command. Build your own archive from a reviewed revision. No registry release is required.
 
 ```sh
 # Start in a clean rigdiff checkout

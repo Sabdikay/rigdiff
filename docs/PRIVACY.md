@@ -6,8 +6,8 @@ rigdiff has no telemetry client, model API, account or upload command. It runs l
 
 | Action | Reads | Writes |
 | --- | --- | --- |
-| `snapshot` | Selected setup files | Nothing unless you add `--name` |
-| `compare baseline current` | Named fingerprints and current files | Nothing |
+| `snapshot` | Setup files of the supported agents | Nothing unless you add `--name`. Then fingerprints, plus copies of instruction files unless you add `--no-text` |
+| `compare baseline` | The snapshot, current setup files and, if needed, their Git history | Nothing |
 | `init` | Local settings, hook paths and Git state | Only with `--write`, see below |
 | Installed hooks | Hook payloads, selected setup files on SessionStart, Git metadata on commit | Events and generic recording errors |
 | `log`, `show`, `changes`, Git comparisons | Ledger and local Git data as needed | Nothing |
@@ -23,7 +23,7 @@ Run `rigdiff privacy` or `rigdiff status` with the same CLI you installed. The G
 | --- | --- |
 | `events.jsonl` | One line per receipt. New writes stop before exceeding 32 MiB. No automatic deletion or rotation. |
 | `errors.log` | New entries record time and failed hook category, capped at 64 KiB. Older versions could include error details. |
-| `snapshots/<name>.json` | Up to 32 named baselines, separate from the event limit. Shared between worktrees. |
+| `snapshots/<name>.json` | Up to 32 named baselines of at most 4 MiB each, separate from the event limit. Shared between worktrees. Holds copies of instruction files, see below. |
 | `full`, `paused`, `writer.lock/` | Recording state and short-lived write lock. |
 
 A synthetic test with 20 session starts and 980 single-file Claude edits used 223,340 bytes. This example used short paths, no transcripts and no commits. Real sizes depend on paths, metadata and commit size. Reports refuse oversized event logs. An interrupted final row is isolated on the next append. Malformed rows are skipped. Busy or interrupted writers can lose individual events. If a crash leaves an empty writer.lock directory, stop writers first and remove only that empty directory.
@@ -36,7 +36,8 @@ A synthetic test with 20 session starts and 980 single-file Claude edits used 22
 ## Data retained
 
 - Event time, agent, event name, session and turn or prompt IDs, supported tool names, source, subagent type, model labels and switches, permission and effort fields, eligible transcript paths and repository-relative edited paths. A truncated hash of the worktree root separates edit evidence.
-- Session-start setup fingerprints and named baselines. These use the first 16 hexadecimal characters of SHA-256. Identical values can be recognized and predictable inputs guessed. No file contents are included in fingerprints.
+- Session-start setup fingerprints, the file names and patterns that were checked, and named baselines. Fingerprints use the first 16 hexadecimal characters of SHA-256. Identical values can be recognized and predictable inputs guessed. No file contents are included in fingerprints.
+- **Copies of instruction files, only in named snapshots.** `snapshot --name` saves the text of watched prose files (`.md`, `.mdc` and names such as `.cursorrules`) so that `compare` can show changed lines. This includes personal ones in your home folder, such as `~/.claude/CLAUDE.md`. Files over 128 KiB, and anything beyond 2 MiB in total, keep a fingerprint only. Add `--no-text` to save fingerprints only. Hooks never save text. Everything else, such as `.json` and `.toml` settings, is never copied, because they can hold credentials.
 - Commit SHA, parents, committer time, branch, paths and recognized AI trailer labels. Git subjects and bodies can be read for display and revert lookup. They are outside the ledger.
 - After explicit sync, version, reported and requested models, effort, approval and sandbox labels, transcript modification time and identifiers.
 
@@ -44,14 +45,16 @@ Hook input may contain prompts, source, patches and responses. The process parse
 
 ## Files read
 
-Project root: `AGENTS.md`, `GEMINI.md`, `.gemini/settings.json`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`.
+The files in [`agents/`](../agents) are the complete list. Each one names the exact files and patterns for one agent, in the project and in its folder in your home directory. Nothing else is opened. The `env` entries, such as CLAUDE_CONFIG_DIR and CODEX_HOME, and HOME decide where those folders are. rigdiff does not dump the environment.
 
-Claude configuration home: `settings.json`, `CLAUDE.md`. Codex home: `config.toml`, `AGENTS.md`, `hooks.json`. Defaults are `~/.claude` and `~/.codex`. The process uses HOME, CLAUDE_CONFIG_DIR and CODEX_HOME for discovery. It does not dump the environment. Selected settings files can contain credentials. Fingerprinting reads their bytes locally. Files above 2,000,000 bytes, linked or unreadable inputs are unavailable. Missing files are distinct.
+Nested names such as `**/AGENTS.md` come from `git ls-files`, so ignored folders are skipped. Folder patterns stop at 500 files. Links are never followed. A folder that is too large, linked or unreadable is reported as unknown, and so are files above 2,000,000 bytes. Missing files are distinct.
+
+`compare` prints changed lines from instruction files to your terminal. If a coding agent runs the command, that output goes to its model. `--json` never includes file text.
 
 Only explicit sync processes reported absolute JSONL paths under Claude's projects or Codex's sessions and archived_sessions. It checks for links and regular files. It parses complete supported lines in memory, including unrelated fields, and retains selected metadata. Files over 300 MiB, lines over 2 MiB and excessive distinct label sets can be skipped. Formats are internal and may change. Missing metadata stays unknown.
 
 ## Installation artifacts
 
-Gemini CLI hooks return an empty JSON object. The project fingerprints above are included even without installing Gemini hooks. Gemini home settings and transcripts are excluded. Only explicit `init --agent gemini --write` installs Gemini hooks in untracked `.gemini/settings.json`.
+Gemini CLI hooks return an empty JSON object. Fingerprints of Gemini files are included even without installing Gemini hooks. Gemini transcripts are excluded. Only explicit `init --agent gemini --write` installs Gemini hooks in untracked `.gemini/settings.json`.
 
 Installation may rewrite untracked `.claude/settings.local.json` and `.codex/hooks.json`, add local entries to Git's info/exclude and create hooks/post-commit. Agent commands contain absolute local paths. Settings are serialized as JSON using a temporary private file in the common Git directory. A crash can leave a temporary file. No new persistent backup is created. Existing `.rigdiff-backup` files from earlier versions can contain complete settings. Review those separately. Uninstall leaves JSON files, formatting changes, exclusion entries and old backups. Git ignore rules do not prevent force-adding files.

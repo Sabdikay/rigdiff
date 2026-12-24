@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.2.0
+
+- `compare` shows the lines that changed in instruction files. `compare good` compares with the current setup.
+- Named snapshots keep a local copy of instruction files for this. Add `--no-text` to keep fingerprints only. Settings are never copied or shown.
+- Skills, subagents, rules, commands, output styles and nested instruction files are watched, in the project and in your home folder.
+- Each supported agent is one JSON file in `agents/`. Adding one needs no code.
+- A commit made up to 8 hours after the edit keeps its link to the session.
+- Switching permission mode during a session no longer drops its commits from the counts.
+- If a repository has its own post-commit hook, `init` says which line to add.
+
+Snapshots and events from 0.1.0 still work. Files that 0.1.0 did not watch are reported as unknown, not as added.
+
 ## 0.1.0 · candidate
 
 Compare named setup fingerprints or recorded Git work with `rigdiff compare FROM TO --plan`. Add `--json` for tools. A change suggests a test and cannot establish cause.

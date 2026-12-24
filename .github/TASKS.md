@@ -2,7 +2,9 @@
 
 [Starter issues](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20-linked%3Apr) · [All help wanted](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) · [Open pull requests](https://github.com/Sabdikay/rigdiff/pulls)
 
-For a first contribution, pick a small test or a documentation example that you can reproduce. Each structured issue includes starting files, a focused test and a definition of done. Expand **Task data** in the issue for JSON.
+**Fastest:** [add an agent](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue+is%3Aopen+label%3A%22add+an+agent%22). It is [one JSON file](../agents/README.md) that the tests check on their own.
+
+You can also pick a small test or a documentation example that you can reproduce. Each structured issue includes starting files, a focused test and a definition of done. Expand **Task data** in the issue for JSON.
 
 ## Pick a path
 

@@ -1,0 +1,30 @@
+name: Add an agent
+description: Ask for a coding agent rigdiff doesn't watch yet, or say that you're adding one.
+title: "Add "
+labels:
+  - add an agent
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent?
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Link to the page that says which files it reads
+      placeholder: https://
+  - type: textarea
+    id: files
+    attributes:
+      label: Which files does it read, if you know?
+      placeholder: |
+        YOURAGENT.md
+        .youragent/rules/*.md
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Want to add it?
+      options:
+        - label: I'd like to add it myself. It's one JSON file.

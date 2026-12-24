@@ -8,8 +8,8 @@ This guide gives practical recommendations. The [Apache License 2.0](../LICENSE)
 
 | Goal | Start here | What to consider |
 | --- | --- | --- |
-| Inspect supported files once | `rigdiff snapshot` | Prints fingerprints without saving a named baseline. Terminal history and tool output may persist elsewhere. |
-| Compare an instruction change | `rigdiff snapshot --name before`, then `rigdiff compare before current --plan` | A saved fingerprint can reveal equality or a guessed value. It cannot restore the file. |
+| Inspect supported files once | `rigdiff snapshot` | Prints fingerprints without saving a named baseline or any text. Terminal history and tool output may persist elsewhere. |
+| Compare an instruction change | `rigdiff snapshot --name before`, then `rigdiff compare before current --plan` | The snapshot keeps a local copy of instruction files, including personal ones in your home folder. Add `--no-text` to keep fingerprints only. It cannot restore a file. |
 | Investigate past work | Preview `rigdiff init` in a trusted repository, inspect the proposed commands and back up settings before writing | Hooks run local programs. Post-commit recording can include human commits. Worktrees share Git storage. |
 | Fill in missing metadata | Review [transcript handling](PRIVACY.md) before `rigdiff sync` | The process may read sensitive transcript contents even though only selected metadata is retained. |
 

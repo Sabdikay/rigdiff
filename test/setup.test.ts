@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { covers, scan, setupKeys } from "../src/setup.ts";
+import { covers, isInstruction, scan, setupKeys } from "../src/setup.ts";
 import { git } from "../src/util.ts";
 
 const SETUP_KEYS = setupKeys();
@@ -185,4 +185,11 @@ test("covers tells a removed file from one that was never watched", () => {
   const watched = ["AGENTS.md", "**/CLAUDE.md", ".claude/skills/**/SKILL.md"];
   for (const key of ["AGENTS.md", "CLAUDE.md", "a/b/CLAUDE.md", ".claude/skills/x/SKILL.md"]) assert.ok(covers(watched, key), key);
   for (const key of ["a/AGENTS.md", "xCLAUDE.md", ".claude/skills/x/run.sh", ".cursorrules"]) assert.ok(!covers(watched, key), key);
+});
+
+test("only prose counts as instructions whose text may be saved and shown", () => {
+  for (const key of ["AGENTS.md", ".cursor/rules/style.mdc", ".cursorrules", "api/.windsurfrules", ".goosehints", "~/.claude/CLAUDE.md"]) {
+    assert.ok(isInstruction(key), key);
+  }
+  for (const key of [".mcp.json", "~/.codex/config.toml", ".aider.conf.yml", "rules", ".env.md.bak"]) assert.ok(!isInstruction(key), key);
 });

@@ -1,6 +1,8 @@
 # Contributing to rigdiff
 
-Help a developer answer one question more accurately. A short reproduction of a misleading result can be as useful as a patch.
+**The quickest way in: [add your agent in one file](agents/README.md).** It takes one short JSON file and no code. The tests check it for you.
+
+A short reproduction of a misleading result is just as welcome as a patch.
 
 [Find a first issue](https://github.com/Sabdikay/rigdiff/contribute) · [Report a bug](https://github.com/Sabdikay/rigdiff/issues/new?template=bug_report.yml) · [Describe an agent behavior change](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) · [Report privately](SECURITY.md)
 
@@ -24,6 +26,7 @@ npm run check
 
 | Interest | Implementation | Start by testing |
 | --- | --- | --- |
+| Supporting another agent | [Agent files](agents) | [One test for all of them](test/agents.test.ts) |
 | Claude Code or Codex events | [Adapters](src/adapters) | [Synthetic hook payloads](test/adapters.test.ts) |
 | Agent setup files | [Fingerprints](src/setup.ts) | Temporary project and home directories |
 | Session links and reverts | [Ledger](src/ledger.ts) | [Attribution examples](test/ledger.test.ts) |
@@ -42,6 +45,6 @@ Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before c
 
 ## Working with coding agents
 
-AI-assisted patches are welcome. The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
+**AI-assisted pull requests are welcome.** Point your agent at [AGENTS.md](AGENTS.md). Say in the pull request that an agent helped. The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
 
 Contributions are licensed under [Apache-2.0](LICENSE).
