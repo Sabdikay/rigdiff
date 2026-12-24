@@ -22,6 +22,10 @@ rigdiff is a change recorder for coding agents. Save your setup on a good day, t
 
 *Real output from a simulated session.*
 
+**Watch the film** (99 seconds, sound on):
+
+https://github.com/user-attachments/assets/d83f06c8-9a4a-422c-bab6-ec4475fed170
+
 Runs on your machine. No account, no telemetry, no model calls, no dependencies.
 
 ## Try it
@@ -96,11 +100,7 @@ rigdiff init --agent claude --write  # install
 rigdiff changes
 ```
 
-Watch it look into why an app shows old data, in 56 seconds:
-
-https://github.com/user-attachments/assets/21460f89-ca59-4220-9ebb-e84919ddcc8c
-
-*Simulated Claude Code sessions, real Git commits.* [Set up recording](docs/RECORDING.md)
+[Set up recording](docs/RECORDING.md)
 
 ## For coding agents
 
