@@ -1,33 +1,13 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { loadAgents } from "./agents.ts";
 import type { AgentName, SetupHashes } from "./types.ts";
-import { shortHash } from "./util.ts";
+import { shortHash, tryGit, unique } from "./util.ts";
 
-/** Setup files inside the repository. Only these are ever opened. */
-export const PROJECT_FILES = [
-  "AGENTS.md",
-  "GEMINI.md",
-  ".gemini/settings.json",
-  "CLAUDE.md",
-  "CLAUDE.local.md",
-  ".mcp.json",
-  ".claude/settings.json",
-  ".claude/settings.local.json",
-  ".codex/config.toml",
-  ".codex/hooks.json",
-] as const;
-
-/** Setup files in the user's home folder, relative to each agent's config home. */
-const CLAUDE_HOME_FILES = ["settings.json", "CLAUDE.md"] as const;
-const CODEX_HOME_FILES = ["config.toml", "AGENTS.md", "hooks.json"] as const;
-
-export const SETUP_KEYS = [
-  ...PROJECT_FILES,
-  ...CLAUDE_HOME_FILES.map((file) => `~/.claude/${file}`),
-  ...CODEX_HOME_FILES.map((file) => `~/.codex/${file}`),
-];
-
+const MAX_FILES = 500;
+const MAX_ENTRIES = 5_000;
+const MAX_DEPTH = 8;
 const MAX_BYTES = 2_000_000;
 
 function configHome(agent: AgentName, env: NodeJS.ProcessEnv): string {
@@ -70,13 +50,14 @@ export function openRegular(file: string): number | undefined {
   closeSync(fd);
 }
 
-function hashFile(file: string): string | null {
+/** File bytes, null when absent, or "unknown" when present but unavailable. */
+function readSetup(file: string): Buffer | null | "unknown" {
   let fd: number | undefined;
   try {
     if (!path.isAbsolute(file)) return "unknown";
     fd = openRegular(file);
     if (fd === undefined || fstatSync(fd).size > MAX_BYTES) return "unknown";
-    return shortHash(readFileSync(fd));
+    return readFileSync(fd);
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : "unknown";
   } finally {
@@ -84,13 +65,135 @@ function hashFile(file: string): string | null {
   }
 }
 
+/** Folders rigdiff watches: the repository, then each agent's folder in the home directory. */
+function roots(top: string, env: NodeJS.ProcessEnv): { base: string; prefix: string; patterns: string[] }[] {
+  const home = env.HOME || os.homedir();
+  const agents = loadAgents();
+  return [
+    { base: top, prefix: "", patterns: unique(agents.flatMap((agent) => agent.project)) },
+    ...agents.flatMap((agent) => agent.home.map(({ dir, env: name, files }) => ({
+      base: (name && env[name]) || path.join(home, dir), prefix: `~/${dir}/`, patterns: files,
+    }))),
+  ];
+}
+
+const isPattern = (value: string): boolean => value.includes("*");
+
+/** Instructions first, then settings. Project files come before home files. */
+export function byKey(a: string, b: string): number {
+  const rank = (key: string) => (key.startsWith("~/") ? 2 : 0) + (isInstruction(key) ? 0 : 1);
+  return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+/** Prose the agent reads. Settings stay out because they can hold credentials. */
+export function isInstruction(key: string): boolean {
+  return /\.(md|mdc)$/.test(key);
+}
+
+/** Files watched by exact name, so their absence is always reported. */
+export function setupKeys(): string[] {
+  const keys = roots("", {}).flatMap(({ prefix, patterns }) => patterns.filter((p) => !isPattern(p)).map((p) => prefix + p));
+  return unique(keys).sort(byKey);
+}
+
+const compiled = new Map<string, RegExp>();
+
+function matcher(pattern: string): RegExp {
+  let regex = compiled.get(pattern);
+  if (!regex) {
+    const escape = (text: string) => text.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*");
+    regex = new RegExp("^" + pattern.split("/").map((part, i, all) =>
+      part === "**" ? "(?:[^/]+/)*" : escape(part) + (i < all.length - 1 ? "/" : "")).join("") + "$");
+    compiled.set(pattern, regex);
+  }
+  return regex;
+}
+
+/** Whether a missing file is known to be absent, because something watched for it. */
+export function covers(watched: string[], key: string): boolean {
+  return watched.some((pattern) => pattern === key || (isPattern(pattern) && matcher(pattern).test(key)));
+}
+
+/** Git knows which nested files matter: tracked ones and new ones that are not ignored. */
+function nested(top: string, patterns: string[]): string[] | undefined {
+  if (!patterns.length) return [];
+  const list = tryGit(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+    ...patterns.map((pattern) => ":(top,glob)" + pattern)], top);
+  return list === null ? undefined : unique(list.split("\0"));
+}
+
+/** List files below the fixed part of a pattern without following links. */
+function walk(base: string, pattern: string): string[] | undefined {
+  const parts = pattern.split("/");
+  const fixed = parts.slice(0, parts.findIndex(isPattern));
+  const matches = matcher(pattern);
+  const found: string[] = [];
+  let entries = 0;
+  const visit = (relative: string, depth: number): boolean => {
+    let items;
+    try {
+      const folder = path.join(base, relative);
+      if (lstatSync(folder).isSymbolicLink()) return found.push(relative) <= MAX_FILES;
+      items = readdirSync(folder, { withFileTypes: true });
+    } catch (error) {
+      return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
+    }
+    for (const item of items) {
+      if (++entries > MAX_ENTRIES || found.length > MAX_FILES) return false;
+      const child = relative ? `${relative}/${item.name}` : item.name;
+      if (item.isDirectory()) {
+        if (item.name === "node_modules" || item.name === ".git") continue;
+        if (depth >= MAX_DEPTH || !visit(child, depth + 1)) return false;
+      } else if (matches.test(child) || item.isSymbolicLink()) found.push(child);
+    }
+    return true;
+  };
+  return visit(fixed.join("/"), 0) && found.length <= MAX_FILES ? found : undefined;
+}
+
+export interface Setup {
+  setup: SetupHashes;
+  /** Names and patterns that were fully checked. A file they cover but do not list is absent. */
+  watched: string[];
+}
+
 /** Only confirmed absence uses null. Unavailable inputs cannot imply a deletion. */
-export function fingerprint(top: string, env: NodeJS.ProcessEnv = process.env): SetupHashes {
-  const claudeHome = configHome("claude-code", env);
-  const codexHome = configHome("codex", env);
-  const hashes: SetupHashes = {};
-  for (const file of PROJECT_FILES) hashes[file] = hashFile(path.join(top, file));
-  for (const file of CLAUDE_HOME_FILES) hashes[`~/.claude/${file}`] = hashFile(path.join(claudeHome, file));
-  for (const file of CODEX_HOME_FILES) hashes[`~/.codex/${file}`] = hashFile(path.join(codexHome, file));
-  return hashes;
+export function scan(top: string, env: NodeJS.ProcessEnv = process.env): Setup {
+  const hashes = new Map<string, string | null>();
+  const watched: string[] = [];
+  for (const { base, prefix, patterns } of roots(top, env)) {
+    const add = (file: string, listed: boolean) => {
+      const key = prefix + file;
+      if (hashes.has(key)) return;
+      const bytes = readSetup(path.join(base, file));
+      // A pattern can match a tracked file that was just deleted. Only exact names report absence.
+      if (bytes !== null || listed) hashes.set(key, Buffer.isBuffer(bytes) ? shortHash(bytes) : bytes);
+    };
+    const fromGit = patterns.filter((pattern) => pattern.startsWith("**/"));
+    const listed = nested(base, fromGit);
+    for (const pattern of patterns) {
+      if (!isPattern(pattern)) add(pattern, true);
+      else {
+        const files = fromGit.includes(pattern) ? listed?.filter((file) => matcher(pattern).test(file)) : walk(base, pattern);
+        if (!files || files.length > MAX_FILES) {
+          hashes.set(prefix + pattern, "unknown");
+          continue;
+        }
+        for (const file of files) add(file, false);
+      }
+      watched.push(prefix + pattern);
+    }
+  }
+  const setup = Object.fromEntries([...hashes].sort(([a], [b]) => byKey(a, b)));
+  return { setup, watched: unique(watched) };
+}
+
+/** Current text of an instruction file, only while it still matches the given fingerprint. */
+export function instructionText(top: string, key: string, hash: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (!isInstruction(key)) return;
+  for (const { base, prefix } of roots(top, env)) {
+    if (!key.startsWith(prefix) || (!prefix && key.startsWith("~/"))) continue;
+    const bytes = readSetup(path.join(base, key.slice(prefix.length)));
+    if (Buffer.isBuffer(bytes) && shortHash(bytes) === hash) return bytes.toString("utf8");
+  }
 }

@@ -54,6 +54,8 @@ export const GEMINI_EVENTS: readonly [string, string?][] = [
 
 const MARKER = "RIGDIFF_HOOK=1 ";
 const GIT_HOOK_HEADER = "# Installed by rigdiff.";
+// Hook managers such as Husky commit their hooks, so this line must not contain a personal path.
+const MANUAL_HOOK = "With rigdiff on your PATH, add this line to your own post-commit hook: rigdiff hook git >/dev/null 2>&1 || true";
 
 /** The command an agent runs. Paths are quoted; paths that would need escaping are refused. */
 export function hookCommand(target: HookTarget, script: string = process.argv[1] ?? ""): string {
@@ -269,7 +271,8 @@ function gitStep(repo: Repo, command: string, remove = false): Step {
   if (!defaultHooks(repo) || !safePath(file)) {
     return {
       label, file, action: "refuse",
-      detail: "Custom or linked Git hook paths may be shared. Manage these hooks manually.",
+      detail: "Custom or linked Git hook paths may be shared, so rigdiff leaves them alone. " +
+        (remove ? "Remove its line yourself if you added one." : MANUAL_HOOK),
     };
   }
   const script = gitHookScript(command);
@@ -278,7 +281,8 @@ function gitStep(repo: Repo, command: string, remove = false): Step {
     if (content !== script && content !== gitHookScript(command.slice(MARKER.length))) {
       return {
         label, file, action: "refuse",
-        detail: "Existing or modified post-commit hook. Preserve your changes and manage it manually.",
+        detail: "You already have a post-commit hook, so rigdiff leaves it alone. " +
+          (remove ? "Remove its line yourself if you added one." : MANUAL_HOOK),
       };
     }
     if (!remove) return { label, file, action: "skip", detail: "Already installed." };

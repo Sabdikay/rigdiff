@@ -24,6 +24,8 @@ export interface EventRecord {
   transcript?: string;
   subagent?: string;
   setup?: SetupHashes;
+  /** File names and patterns checked for `setup`. A covered file missing from `setup` was absent. */
+  watched?: string[];
 }
 
 /** What a transcript adds to a session, read field by field. */

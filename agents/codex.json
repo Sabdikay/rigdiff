@@ -1,0 +1,24 @@
+{
+  "name": "Codex CLI",
+  "docs": "https://developers.openai.com/codex/guides/agents-md",
+  "project": [
+    "AGENTS.md",
+    "**/AGENTS.md",
+    "AGENTS.override.md",
+    "**/AGENTS.override.md",
+    ".codex/config.toml",
+    ".codex/hooks.json",
+    ".agents/skills/**/SKILL.md"
+  ],
+  "home": [
+    {
+      "dir": ".codex",
+      "env": "CODEX_HOME",
+      "files": ["AGENTS.md", "AGENTS.override.md", "config.toml", "hooks.json"]
+    },
+    {
+      "dir": ".agents",
+      "files": ["skills/**/SKILL.md"]
+    }
+  ]
+}

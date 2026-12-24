@@ -1,8 +1,11 @@
+import { covers } from "./setup.ts";
 import type { AgentName, CommitRecord, LedgerRecord, ResolvedRecord, SetupHashes } from "./types.ts";
 import { last, unique } from "./util.ts";
 
 export const UNKNOWN = "unknown";
 const WINDOW_MS = 30 * 60_000;
+/** Reviewing before a commit takes time. Used only when no session edited the file more recently. */
+const REVIEW_WINDOW_MS = 8 * 60 * 60_000;
 
 export interface Session {
   agent: AgentName;
@@ -19,6 +22,7 @@ export interface Session {
   approvals: string[];
   sandboxes: string[];
   setup?: SetupHashes;
+  watched?: string[];
   setupChanged?: boolean;
   files: Set<string>;
 }
@@ -31,6 +35,8 @@ export interface Link {
   strength: "strong" | "weak" | "ambiguous";
   /** Only paths with prior edit evidence, never the full session's file set. */
   files: string[];
+  /** Minutes between the last matching edit and the commit, when that is over 30 minutes. */
+  gapMinutes?: number;
 }
 
 export interface Ledger {
@@ -85,24 +91,34 @@ function linkCommit(activity: Iterable<Activity>, commit: CommitRecord): Link[] 
   const at = Date.parse(commit.at);
   const recent = (when: number) => when <= at && at - when <= WINDOW_MS;
   const nearby: Link[] = [];
-  const supported: Link[] = [];
+  const recentEdits: Link[] = [];
+  const reviewedEdits: Link[] = [];
   for (const { session, lastEvent, pending } of activity) {
     if (session.worktree !== commit.worktree) continue;
     const files: string[] = [];
+    const reviewed: string[] = [];
+    let lastEdit = -Infinity;
     for (const file of pending.size ? commit.files : []) {
       const edited = pending.get(file);
       if (edited === undefined) continue;
       pending.delete(file);
-      if (commit.worktree && recent(edited) && commit.parents.length < 2) files.push(file);
+      if (!commit.worktree || commit.parents.length >= 2) continue;
+      if (recent(edited)) files.push(file);
+      else if (edited <= at && at - edited <= REVIEW_WINDOW_MS) {
+        reviewed.push(file);
+        lastEdit = Math.max(lastEdit, edited);
+      }
     }
-    if (!files.length && !recent(lastEvent)) continue;
-    const link: Link = {
-      sha: commit.sha, session: session.id, agent: session.agent, worktree: session.worktree,
-      strength: files.length ? "strong" : "weak", files,
-    };
-    if (files.length) supported.push(link);
-    else nearby.push(link);
+    const base = { sha: commit.sha, session: session.id, agent: session.agent, worktree: session.worktree };
+    if (files.length) recentEdits.push({ ...base, strength: "strong", files });
+    else {
+      if (reviewed.length) {
+        reviewedEdits.push({ ...base, strength: "strong", files: reviewed, gapMinutes: Math.round((at - lastEdit) / 60_000) });
+      }
+      if (recent(lastEvent)) nearby.push({ ...base, strength: "weak", files });
+    }
   }
+  const supported = recentEdits.length ? recentEdits : reviewedEdits;
   if (supported.length > 1) for (const link of supported) link.strength = "ambiguous";
   return supported.length ? supported : nearby;
 }
@@ -158,6 +174,7 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
     if (entry.setup && entry.event === "SessionStart") {
       if (session.setup && JSON.stringify(session.setup) !== JSON.stringify(entry.setup)) session.setupChanged = true;
       session.setup = entry.setup;
+      session.watched = entry.watched;
     }
     for (const file of entry.files ?? []) {
       session.files.add(file);
@@ -219,6 +236,12 @@ export function revertedBy(sha: string, reverts: Map<string, string>): string | 
   return undefined;
 }
 
+/** One setup file as seen by a session or snapshot: a fingerprint, "absent" or "unknown". */
+export function fileValue(setup: SetupHashes | undefined, watched: string[] | undefined, key: string): string {
+  if (setup && Object.hasOwn(setup, key)) return setup[key] ?? "absent";
+  return watched && covers(watched, key) ? "absent" : UNKNOWN;
+}
+
 /** The fields that make up a rig. Setup files appear as `file:<path>`. */
 export function rigOf(session: Session): Record<string, string> {
   const rig: Record<string, string> = {
@@ -256,10 +279,18 @@ export interface ChangePoint {
   open: boolean;
 }
 
-function stretch(slice: Session[], supported: Map<string, string[]>, reverts: Map<string, string>): Stretch {
+/**
+ * A session that varied cannot count for either side of a change. Permission mode is the exception:
+ * people switch it all the time, and it says what the agent may do unasked rather than how it works.
+ */
+export function countsToward(session: Session, changes: Change[] = []): boolean {
+  return mixedFields(session).every((field) => field === "permission" && !changes.some((change) => change.field === field));
+}
+
+function stretch(slice: Session[], changes: Change[], supported: Map<string, string[]>, reverts: Map<string, string>): Stretch {
   const shas = new Set<string>();
   for (const session of slice) {
-    if (mixedFields(session).length) continue;
+    if (!countsToward(session, changes)) continue;
     const id = sessionKey(session.agent, session.worktree, session.id);
     for (const sha of supported.get(id) ?? []) shas.add(sha);
   }
@@ -293,16 +324,24 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
   }
   for (const sessions of groups.values()) {
     const known = new Map<string, string>();
+    // What the last session with a usable setup watched, to tell a new file from newly watched ones.
+    let watched: string[] | undefined;
     const marks: { index: number; changes: Change[] }[] = [];
     sessions.forEach((session, index) => {
       const changes: Change[] = [];
       const mixed = mixedFields(session);
-      for (const [field, value] of Object.entries(rigOf(session))) {
+      const rig = rigOf(session);
+      for (const field of known.keys()) {
+        if (field.startsWith("file:")) rig[field] ??= fileValue(session.setup, session.watched, field.slice(5));
+      }
+      for (const [field, value] of Object.entries(rig)) {
         if (value === UNKNOWN || mixed.includes(field) || (field.startsWith("file:") && session.setupChanged)) continue;
-        const previous = known.get(field);
+        const previous = known.get(field) ??
+          (field.startsWith("file:") && watched && covers(watched, field.slice(5)) ? "absent" : undefined);
         if (previous !== undefined && previous !== value) changes.push({ field, from: previous, to: value });
         known.set(field, value);
       }
+      if (session.setup && !session.setupChanged) watched = session.watched;
       if (changes.length) marks.push({ index, changes });
     });
     marks.forEach((mark, position) => {
@@ -316,8 +355,8 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
         at: session.start,
         session: session.id,
         changes: mark.changes,
-        before: stretch(sessions.slice(previousIndex, mark.index), supported, reverts),
-        after: stretch(sessions.slice(mark.index, nextIndex), supported, reverts),
+        before: stretch(sessions.slice(previousIndex, mark.index), mark.changes, supported, reverts),
+        after: stretch(sessions.slice(mark.index, nextIndex), mark.changes, supported, reverts),
         open: position === marks.length - 1,
       });
     });

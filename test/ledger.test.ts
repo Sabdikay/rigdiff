@@ -144,17 +144,18 @@ test("future, stale, and already-committed edits cannot claim commits", () => {
     event("a", t(2), { files: ["future"] }),
     commit("reused", t(3), ["x"]),
     event("a", t(31)),
-    commit("stale", t(32), ["old"]),
     event("b", t(40), { files: ["late"] }),
     commit("backdated", t(33), ["late"]),
     event("b", t(33), { files: ["late"] }),
     commit("backdated", t(33), ["late"]),
+    event("a", t(8 * 60 + 1)),
+    commit("stale", t(8 * 60 + 2), ["old"]),
   ]);
   assert.deepEqual(ledger.links.map((link) => [link.sha, link.strength, link.files]), [
     ["first", "strong", ["x"]],
     ["reused", "weak", []],
-    ["stale", "weak", []],
     ["backdated", "weak", []],
+    ["stale", "weak", []],
   ]);
 });
 
@@ -242,4 +243,46 @@ test("only unambiguous revert prefixes count, and exact references win", () => {
   const refs = parseReverts(log + "r2\u001fThis reverts commit abc12340.\u001e", ["abc12341"]);
   assert.equal(revertedBy("abc12341", refs), undefined);
   assert.equal(revertedBy("abc12340", refs), "r2");
+});
+
+test("an edit reviewed for up to eight hours still links, unless a session edited the file more recently", () => {
+  const [link] = buildLedger([event("a", t(0), { files: ["x"] }), commit("late", t(45), ["x"])]).links;
+  assert.deepEqual([link?.strength, link?.files, link?.gapMinutes], ["strong", ["x"], 45]);
+  const at = (minute: number) => buildLedger([event("a", t(0), { files: ["x"] }), commit("c", t(minute), ["x"])]).links.length;
+  assert.deepEqual([at(8 * 60), at(8 * 60 + 1)], [1, 0]);
+  const both = buildLedger([
+    event("old", t(0), { files: ["x"] }), event("new", t(50), { files: ["x"] }), commit("c", t(55), ["x"]),
+  ]);
+  assert.deepEqual(both.links.map((l) => [l.session, l.strength, l.gapMinutes]), [["new", "strong", undefined]]);
+});
+
+test("switching permission mode mid-session keeps the session in counts for other changes", () => {
+  const start = (id: string, minute: number, hash: string, permission: string) =>
+    event(id, t(minute), { event: "SessionStart", setup: { "AGENTS.md": hash }, permission });
+  const ledger = buildLedger([
+    start("a", 0, "aaaa", "default"), event("a", t(1), { files: ["x"], permission: "default" }), commit("aaaaaaa", t(2), ["x"]),
+    start("b", 10, "bbbb", "plan"), event("b", t(11), { files: ["y"], permission: "default" }), commit("bbbbbbb", t(12), ["y"]),
+  ]);
+  const [point] = changePoints(ledger, new Map([["bbbbbbb", "revert"]]));
+  assert.deepEqual(point?.changes.map((change) => change.field), ["file:AGENTS.md"]);
+  assert.deepEqual(point?.after, { sessions: 1, commits: 1, reverted: 1 });
+});
+
+test("a skill added or removed between sessions is a change, a newly watched file is not", () => {
+  const skill = ".claude/skills/x/SKILL.md";
+  const start = (id: string, minute: number, setup: Record<string, string>, watched: string[]) =>
+    event(id, t(minute), { event: "SessionStart", setup, watched });
+  const both = ["AGENTS.md", ".claude/skills/**/SKILL.md"];
+  const points = changePoints(buildLedger([
+    start("a", 0, { "AGENTS.md": "aaaa" }, ["AGENTS.md"]),
+    start("b", 1, { "AGENTS.md": "aaaa", [skill]: "1111" }, both),
+    start("c", 2, { "AGENTS.md": "aaaa" }, both),
+    start("d", 3, { "AGENTS.md": "aaaa", [skill]: "2222" }, both),
+    start("e", 4, { "AGENTS.md": "aaaa", [skill]: "2222", ".claude/skills/y/SKILL.md": "3333" }, both),
+  ]), new Map());
+  assert.deepEqual(points.map((p) => [p.session, p.changes]), [
+    ["c", [{ field: "file:" + skill, from: "1111", to: "absent" }]],
+    ["d", [{ field: "file:" + skill, from: "absent", to: "2222" }]],
+    ["e", [{ field: "file:.claude/skills/y/SKILL.md", from: "absent", to: "3333" }]],
+  ]);
 });

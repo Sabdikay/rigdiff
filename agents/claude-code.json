@@ -1,0 +1,35 @@
+{
+  "name": "Claude Code",
+  "docs": "https://code.claude.com/docs/en/claude-directory",
+  "project": [
+    "CLAUDE.md",
+    "**/CLAUDE.md",
+    "CLAUDE.local.md",
+    "AGENTS.md",
+    "**/AGENTS.md",
+    ".mcp.json",
+    ".claude/CLAUDE.md",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/rules/**/*.md",
+    ".claude/skills/**/SKILL.md",
+    ".claude/agents/**/*.md",
+    ".claude/commands/**/*.md",
+    ".claude/output-styles/**/*.md"
+  ],
+  "home": [
+    {
+      "dir": ".claude",
+      "env": "CLAUDE_CONFIG_DIR",
+      "files": [
+        "CLAUDE.md",
+        "settings.json",
+        "rules/**/*.md",
+        "skills/**/SKILL.md",
+        "agents/**/*.md",
+        "commands/**/*.md",
+        "output-styles/**/*.md"
+      ]
+    }
+  ]
+}

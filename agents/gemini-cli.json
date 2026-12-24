@@ -1,0 +1,15 @@
+{
+  "name": "Gemini CLI",
+  "docs": "https://geminicli.com/docs/cli/gemini-md/",
+  "project": [
+    "GEMINI.md",
+    "**/GEMINI.md",
+    ".gemini/settings.json"
+  ],
+  "home": [
+    {
+      "dir": ".gemini",
+      "files": ["GEMINI.md", "settings.json"]
+    }
+  ]
+}
