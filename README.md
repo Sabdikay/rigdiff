@@ -108,8 +108,8 @@ One call answers "what changed in my setup?" without loading transcripts:
 
 ```sh
 npx -y rigdiff since "last week" --json   # from Git, nothing saved needed
-npx -y rigdiff compare good --json   # fingerprints and field names, no file text
-npx -y rigdiff compare good          # the same, with changed lines
+npx -y rigdiff compare good --json        # fingerprints and field names, no file text
+npx -y rigdiff compare good               # the same, with changed lines
 ```
 
 [JSON format and integration guide](docs/AGENTS.md)
@@ -118,21 +118,11 @@ npx -y rigdiff compare good          # the same, with changed lines
 
 rigdiff sees your side only. It can't see a change the vendor made on their servers. A change that came just before a bad result is a lead to test, not proof. Snapshots show what changed and don't restore files. [How it works](docs/DESIGN.md)
 
-## Made better by
-
-<a href="https://github.com/olaf6630" title="olaf6630"><img src="https://github.com/olaf6630.png?size=96" width="48" height="48" alt="olaf6630"></a>
-<a href="https://github.com/TariQMah" title="TariQMah"><img src="https://github.com/TariQMah.png?size=96" width="48" height="48" alt="TariQMah"></a>
-<a href="https://github.com/Asra-jml" title="Asra-jml"><img src="https://github.com/Asra-jml.png?size=96" width="48" height="48" alt="Asra-jml"></a>
-<a href="https://github.com/AndresBarriosProgramacion26" title="AndresBarriosProgramacion26"><img src="https://github.com/AndresBarriosProgramacion26.png?size=96" width="48" height="48" alt="AndresBarriosProgramacion26"></a>
-<a href="https://github.com/nightlab-agent" title="nightlab-agent"><img src="https://github.com/nightlab-agent.png?size=96" width="48" height="48" alt="nightlab-agent"></a>
-<a href="https://github.com/himanshujain112" title="himanshujain112"><img src="https://github.com/himanshujain112.png?size=96" width="48" height="48" alt="himanshujain112"></a>
-<a href="https://github.com/mo143on286" title="mo143on286"><img src="https://github.com/mo143on286.png?size=96" width="48" height="48" alt="mo143on286"></a>
-
-Your first pull request can be one small file. Everyone whose work is merged is added here.
-
 ## Help out
 
 The quickest contribution is [adding an agent](agents/README.md). After that, pick a [good first issue](https://github.com/Sabdikay/rigdiff/contribute) or tell us about [a day your agent changed](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml).
+
+Thanks to [everyone who has contributed](https://github.com/Sabdikay/rigdiff/graphs/contributors). Your first pull request can be one small file.
 
 If rigdiff saved you an afternoon, a star helps the next person find it.
 
