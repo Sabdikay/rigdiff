@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.2.3
+
+- New: `rigdiff since "last week"` shows what changed in the project's agent setup, with the lines, the commit and the author. It reads Git, so it works the first time you run it, with nothing saved. A date, commit, tag or branch works too, such as `rigdiff since main`.
+- `rigdiff` on its own suggests it when nothing is saved yet, and `compare` points to it when it can't find a snapshot.
+
 ## 0.2.2
 
 - Running `rigdiff` or `npx rigdiff` without a command now shows which agent setups it found and the next step. The full list of commands moved to `rigdiff help`.

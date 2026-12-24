@@ -3,9 +3,10 @@ import path from "node:path";
 import { loadAgents } from "./agents.ts";
 import { covers, scan } from "./setup.ts";
 import type { Repo } from "./store.ts";
+import { tryGit } from "./util.ts";
 
 /** Names of saved snapshots, newest first. */
-function snapshotNames(repo: Repo): string[] {
+export function snapshotNames(repo: Repo): string[] {
   const folder = path.join(repo.dir, "snapshots");
   if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
   return readdirSync(folder).filter((file) => /^[a-z][a-z0-9_-]*\.json$/.test(file))
@@ -36,6 +37,10 @@ export function welcome(repo: Repo | null, command: string): string {
     lines.push(`Saved: ${saved.slice(0, 5).join(", ")}${saved.length > 5 ? ` and ${saved.length - 5} more` : ""}`,
       `See what changed since then: ${command} compare ${saved[0]}`);
   } else {
+    // Git may already know the answer, so a first visit does not have to end in waiting.
+    if (tryGit(["rev-parse", "--verify", "HEAD^{commit}"], repo.top)) {
+      lines.push(`See what changed already:        ${command} since "last week"`, "");
+    }
     lines.push(`1. On a good day, save it:       ${command} snapshot --name good`,
       `2. When something feels off:     ${command} compare good`);
   }

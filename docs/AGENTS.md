@@ -10,6 +10,8 @@ npx -y rigdiff compare known-good current --json
 
 Use a saved baseline if available. To create one with the user's authorization, run `npx -y rigdiff snapshot --name known-good --json` before making changes. The JSON contains fingerprints and no file text. To see the changed lines of instruction files, run the same command without `--json`. Snapshots cannot restore a file. For recorded commits, use `compare git:HEAD~1 git:HEAD --json`.
 
+Without a baseline, `npx -y rigdiff since "last week" --json` reads the project's Git history instead. It also takes a commit, tag or branch. Each change adds `commits` (how many touched the file), `latest` (the last one) and `committed` (false while an edit is not committed yet). Files outside Git, including the home folder, are listed under `unknown`. The JSON holds no file text, author names or commit messages. Without `--json` it does.
+
 Success returns one JSON object. A nonzero exit indicates an unavailable comparison or command error. Do not treat it as an empty diff. This is a shortened example of a version 1 result.
 
 ```json

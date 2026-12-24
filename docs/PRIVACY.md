@@ -7,6 +7,7 @@ rigdiff has no telemetry client, model API, account or upload command. It runs l
 | Action | Reads | Writes |
 | --- | --- | --- |
 | `snapshot` | Setup files of the supported agents | Nothing unless you add `--name`. Then fingerprints, plus copies of instruction files unless you add `--no-text` |
+| `since` | Current setup files, their Git history and recorded events | Nothing |
 | `compare baseline` | The snapshot, current setup files and, if needed, their Git history and recorded events | Nothing |
 | `init` | Local settings, hook paths and Git state | Only with `--write`, see below |
 | Installed hooks | Hook payloads, selected setup files on SessionStart, Git metadata on commit | Events and generic recording errors |
@@ -49,7 +50,7 @@ The files in [`agents/`](../agents) are the complete list. Each one names the ex
 
 Nested names such as `**/AGENTS.md` come from `git ls-files`, so ignored folders are skipped. Folder patterns stop at 500 files. Links are never followed. A folder that is too large, linked or unreadable is reported as unknown, and so are files above 2,000,000 bytes. Missing files are distinct.
 
-`compare` prints changed lines from instruction files to your terminal. If a coding agent runs the command, that output goes to its model. `--json` never includes file text.
+`compare` and `since` print changed lines from instruction files to your terminal. `since` also prints commit authors and subjects. If a coding agent runs the command, that output goes to its model. `--json` never includes file text.
 
 Only explicit sync processes reported absolute JSONL paths under Claude's projects or Codex's sessions and archived_sessions. It checks for links and regular files. It parses complete supported lines in memory, including unrelated fields, and retains selected metadata. Files over 300 MiB, lines over 2 MiB and excessive distinct label sets can be skipped. Formats are internal and may change. Missing metadata stays unknown.
 

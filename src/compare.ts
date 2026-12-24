@@ -137,12 +137,12 @@ function source(ref: string, repo: Repo, load: () => Ledger): Source {
   if (saved) return { label: ref, evidence: "snapshot", at: saved.at, fields: {}, ...fromSetup(saved, (_key, hash) => saved.texts?.[hash]) };
   const revision = ref.replace(/^git:/, "");
   const sha = tryGit(["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"], repo.top);
-  if (!sha) throw new Error("Unknown snapshot or Git commit. Try rigdiff snapshot --name known-good.");
+  if (!sha) throw new Error(`No snapshot or commit called "${ref.replace(/[\x00-\x1f\x7f-\x9f]/g, "?")}". See what changed already with rigdiff since "last week".`);
   const ledger = load();
   const links = ledger.links.filter((link) => link.sha === sha);
   const link = links[0];
   if (!link || links.length !== 1 || link.strength !== "strong") {
-    throw new Error(`${sha.slice(0, 10)} requires a single file-supported session. Inspect with rigdiff show ${sha.slice(0, 10)}.`);
+    throw new Error(`${sha.slice(0, 10)} requires a single file-supported session. Inspect with rigdiff show ${sha.slice(0, 10)}. For file changes alone, use rigdiff since ${revision}.`);
   }
   const session = sessionForLink(ledger, link);
   if (!session) throw new Error("Linked session unavailable.");
