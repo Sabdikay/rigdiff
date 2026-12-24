@@ -38,6 +38,16 @@ Preview with `rigdiff init --agent gemini`. In a trusted test project, add `--wr
 
 The adapter uses [Gemini CLI project hooks](https://geminicli.com/docs/hooks/reference/) for session starts, turn counts and reported writes through `write_file` and `replace`. Tests use simulated hook messages. Live compatibility still needs verification. Model, effort, version and transcript data remain unknown. Share the CLI version and which events appeared, without raw payloads.
 
+## See when an agent changed its own rules
+
+With hooks installed, rigdiff knows which files an agent wrote. If one of them is a setup file, such as `AGENTS.md`, a rule or a skill, `compare` and `changes` say so:
+
+```text
+AGENTS.md  changed · edited by Claude Code 2026-12-18 15:32 +01:00
+```
+
+This means the agent reported writing the file in that period. A person may have edited it too. It covers project files changed with the agent's own editing tools. Edits through shell commands and to files in your home folder are not reported, so a missing note does not mean that a person made the change.
+
 ## Compare two commits
 
 ```sh

@@ -39,10 +39,31 @@ export interface Link {
   gapMinutes?: number;
 }
 
+/** An agent reported writing this file. People and shell commands leave no such record. */
+export interface Edit {
+  agent: AgentName;
+  at: string;
+}
+
 export interface Ledger {
   sessions: Session[];
   commits: CommitRecord[];
   links: Link[];
+  /** Every reported write, by worktree and file. */
+  edits?: Map<string, Edit[]>;
+}
+
+const editKey = (worktree: string | undefined, file: string): string => JSON.stringify([worktree, file]);
+
+/** The latest reported write to a file after one moment and up to another. */
+export function lastEdit(ledger: Ledger, worktree: string | undefined, file: string, after: string, until: string): Edit | undefined {
+  const [start, end] = [Date.parse(after), Date.parse(until)];
+  let latest: Edit | undefined;
+  for (const edit of ledger.edits?.get(editKey(worktree, file)) ?? []) {
+    const at = Date.parse(edit.at);
+    if (at > start && at <= end && (!latest || at >= Date.parse(latest.at))) latest = edit;
+  }
+  return latest;
 }
 
 export function sessionKey(agent: AgentName, worktree: string | undefined, id: string): string {
@@ -129,6 +150,7 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
   const resolved = new Map<string, ResolvedRecord>();
   const commits = new Map<string, CommitRecord>();
   const links: Link[] = [];
+  const edits = new Map<string, Edit[]>();
 
   const receipts = new Map<string, Set<string | undefined>>();
   for (const entry of records) {
@@ -179,6 +201,11 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
     for (const file of entry.files ?? []) {
       session.files.add(file);
       state.pending.set(file, at);
+      const key = editKey(entry.worktree, file);
+      const known = edits.get(key);
+      const edit = { agent: entry.agent, at: entry.at };
+      if (known) known.push(edit);
+      else edits.set(key, [edit]);
     }
   }
 
@@ -199,7 +226,7 @@ export function buildLedger(records: LedgerRecord[]): Ledger {
     if ((receipts.get(link.sha)?.size ?? 0) > 1) link.strength = "ambiguous";
   }
   const sortedCommits = [...commits.values()].sort((a, b) => a.at.localeCompare(b.at));
-  return { sessions, commits: sortedCommits, links };
+  return { sessions, commits: sortedCommits, links, edits };
 }
 
 /** Reverted commit SHA (or prefix) mapped to the SHA of the commit that reverted it. */
@@ -260,6 +287,8 @@ export interface Change {
   field: string;
   from: string;
   to: string;
+  /** Set when an agent reported writing this file in between. It may not be the only writer. */
+  edit?: Edit;
 }
 
 export interface Stretch {
@@ -338,7 +367,12 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
         if (value === UNKNOWN || mixed.includes(field) || (field.startsWith("file:") && session.setupChanged)) continue;
         const previous = known.get(field) ??
           (field.startsWith("file:") && watched && covers(watched, field.slice(5)) ? "absent" : undefined);
-        if (previous !== undefined && previous !== value) changes.push({ field, from: previous, to: value });
+        if (previous !== undefined && previous !== value) {
+          const before = sessions[index - 1];
+          const edit = field.startsWith("file:") && before
+            ? lastEdit(ledger, session.worktree, field.slice(5), before.start, session.start) : undefined;
+          changes.push({ field, from: previous, to: value, ...(edit ? { edit } : {}) });
+        }
         known.set(field, value);
       }
       if (session.setup && !session.setupChanged) watched = session.watched;

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { runComparison } from "../src/compare.ts";
 import { buildLedger } from "../src/ledger.ts";
-import { findRepo } from "../src/store.ts";
+import { append, findRepo, readRecords } from "../src/store.ts";
 import { git, shortHash } from "../src/util.ts";
 import type { CommitRecord, EventRecord } from "../src/types.ts";
 
@@ -273,4 +273,26 @@ test("comparing snapshots leaves session-only settings out of the text and keeps
   writeFileSync(path.join(root, "AGENTS.md"), Buffer.alloc(2_000_001));
   assert.match(compare("good"), /^good → current\nNo observed differences\.\nUnknown: AGENTS\.md\n/);
   assert.ok(JSON.parse(compare("good", "--json")).unknown.includes("model"));
+});
+
+test("a changed project file names the agent that edited it since the snapshot", (t) => {
+  const { root, repo, save } = sandbox(t);
+  const file = path.join(root, "AGENTS.md");
+  const at = (iso: string) => { process.env.RIGDIFF_NOW = iso; };
+  const edit = (session: string, iso: string, agent: EventRecord["agent"] = "claude-code") =>
+    append(repo, { v: 1, kind: "event", at: iso, agent, event: "PostToolUse", session, files: ["AGENTS.md"] });
+  const load = () => buildLedger(readRecords(repo));
+  const compare = (...args: string[]) => runComparison("compare", args, repo, load);
+  writeFileSync(file, "Run all tests.\n");
+  edit("before", "2026-12-01T09:00:00Z", "codex");
+  at("2026-12-01T10:00:00Z");
+  save("--name", "good");
+  writeFileSync(file, "Run some tests.\n");
+  at("2026-12-03T10:00:00Z");
+  assert.doesNotMatch(compare("good"), /edited by/, "an edit from before the snapshot explains nothing");
+  edit("after", "2026-12-02T09:00:00Z");
+  assert.match(compare("good"), /AGENTS\.md {2}changed · edited by Claude Code 2026-12-02 \d\d:00 [+-]\d\d:\d\d\n/);
+  assert.deepEqual(JSON.parse(compare("good", "--json")).changes[0].edit, { agent: "claude-code", at: "2026-12-02T09:00:00Z" });
+  append(repo, { v: 1, kind: "event", at: "2026-12-04T09:00:00Z", agent: "codex", event: "PostToolUse", session: "later", files: ["AGENTS.md"] });
+  assert.match(compare("good"), /edited by Claude Code/, "an edit after the compared state is ignored");
 });

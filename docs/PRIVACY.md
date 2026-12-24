@@ -7,7 +7,7 @@ rigdiff has no telemetry client, model API, account or upload command. It runs l
 | Action | Reads | Writes |
 | --- | --- | --- |
 | `snapshot` | Setup files of the supported agents | Nothing unless you add `--name`. Then fingerprints, plus copies of instruction files unless you add `--no-text` |
-| `compare baseline` | The snapshot, current setup files and, if needed, their Git history | Nothing |
+| `compare baseline` | The snapshot, current setup files and, if needed, their Git history and recorded events | Nothing |
 | `init` | Local settings, hook paths and Git state | Only with `--write`, see below |
 | Installed hooks | Hook payloads, selected setup files on SessionStart, Git metadata on commit | Events and generic recording errors |
 | `log`, `show`, `changes`, Git comparisons | Ledger and local Git data as needed | Nothing |

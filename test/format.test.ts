@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { renderChanges, renderLog, renderShow, time } from "../src/format.ts";
+import { renderChanges, renderLog, renderShow, time, paint } from "../src/format.ts";
 import { buildLedger, type ChangePoint, type Ledger } from "../src/ledger.ts";
 import type { CommitRecord } from "../src/types.ts";
 
@@ -169,4 +169,13 @@ test("empty log suggests read-only diagnostics before installation", () => {
   assert.match(output, /rigdiff snapshot` to preview setup fingerprints/);
   assert.match(output, /rigdiff init\b/);
   assert.doesNotMatch(output, /--write/);
+});
+
+test("color marks only changed lines and leaves the text itself alone", () => {
+  const plain = "good → current · 1 change\n  AGENTS.md  changed\n    - old\n    + new\nNext: undo";
+  const painted = paint(plain);
+  assert.equal(painted.split("\n")[2], "\u001b[36m    - old\u001b[39m");
+  assert.equal(painted.split("\n")[3], "\u001b[33m    + new\u001b[39m");
+  assert.equal(paint("  AGENTS.md  changed · edited by Codex CLI now"), "  AGENTS.md  changed · \u001b[1medited by Codex CLI now\u001b[22m");
+  assert.equal(painted.replace(/\u001b\[\d+m/g, ""), plain);
 });

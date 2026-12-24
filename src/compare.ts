@@ -1,10 +1,11 @@
 import { closeSync, fstatSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileValue, mixedFields, rigOf, sessionForLink, UNKNOWN, type Change, type Ledger } from "./ledger.ts";
+import { editedBy } from "./format.ts";
+import { fileValue, lastEdit, mixedFields, rigOf, sessionForLink, UNKNOWN, type Change, type Ledger } from "./ledger.ts";
 import { renderLines, textFromGit } from "./lines.ts";
 import { investigationPlan } from "./plan.ts";
 import { byKey, instructionText, isInstruction, openRegular, scan, setupKeys, type Setup } from "./setup.ts";
-import { locked, type Repo } from "./store.ts";
+import { bytes, eventsFile, locked, type Repo } from "./store.ts";
 import type { SetupHashes } from "./types.ts";
 import { nowIso, record, shortHash, tryGit, unique } from "./util.ts";
 
@@ -25,6 +26,7 @@ interface Snapshot extends Setup {
 interface Source {
   label: string;
   evidence: "snapshot" | "current" | "file-overlap";
+  at: string;
   fields: Record<string, string>;
   file: (key: string) => string;
   keys: string[];
@@ -43,7 +45,7 @@ function snapshotFile(repo: Repo, name: string, create: boolean): string {
   return path.join(folder, name + ".json");
 }
 
-function readSnapshot(file: string): Omit<Snapshot, "v" | "at"> | undefined {
+function readSnapshot(file: string): Omit<Snapshot, "v"> | undefined {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return undefined;
   if (!stat.isFile() || stat.nlink !== 1 || stat.size > MAX_SNAPSHOT) throw new Error("Unsafe snapshot file.");
@@ -73,7 +75,7 @@ function readSnapshot(file: string): Omit<Snapshot, "v" | "at"> | undefined {
   for (const [hash, text] of Object.entries(record(data.texts) ?? {})) {
     if (typeof text === "string" && shortHash(text) === hash) texts[hash] = text;
   }
-  return { setup: hashes, watched, texts };
+  return { at: typeof data.at === "string" ? data.at : "", setup: hashes, watched, texts };
 }
 
 function instructionTexts(top: string, setup: SetupHashes): Record<string, string> {
@@ -115,9 +117,9 @@ function snapshot(args: string[], repo: Repo, json: boolean): string {
     ...present.map(([key, hash]) => `  ${key}  ${hash}`),
     ...(present.length ? [] : ["  No setup files found for the agents rigdiff knows."]),
     copies
-      ? `Kept a local copy of ${copies} instruction file${copies === 1 ? "" : "s"} under .git to show changed lines later. Settings are fingerprints only.`
-      : "Fingerprints only.",
-    "Agent runtime settings are unknown.",
+      ? `Kept a local copy of ${copies} instruction file${copies === 1 ? "" : "s"} under .git, to show changed lines later.`
+      : "Fingerprints only, no file text.",
+    copies ? "Settings are fingerprints only. Model and effort are not part of a snapshot." : "Model and effort are not part of a snapshot.",
     `Next: ${next}`,
   ].join("\n");
 }
@@ -129,10 +131,10 @@ function fromSetup({ setup, watched }: Setup, text: Source["text"]): Pick<Source
 function source(ref: string, repo: Repo, load: () => Ledger): Source {
   if (ref === "current") {
     const text: Source["text"] = (key, hash) => instructionText(repo.top, key, hash);
-    return { label: ref, evidence: "current", fields: {}, ...fromSetup(scan(repo.top), text) };
+    return { label: ref, evidence: "current", at: nowIso(), fields: {}, ...fromSetup(scan(repo.top), text) };
   }
   const saved = NAME.test(ref) ? readSnapshot(snapshotFile(repo, ref, false)) : undefined;
-  if (saved) return { label: ref, evidence: "snapshot", fields: {}, ...fromSetup(saved, (_key, hash) => saved.texts?.[hash]) };
+  if (saved) return { label: ref, evidence: "snapshot", at: saved.at, fields: {}, ...fromSetup(saved, (_key, hash) => saved.texts?.[hash]) };
   const revision = ref.replace(/^git:/, "");
   const sha = tryGit(["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"], repo.top);
   if (!sha) throw new Error("Unknown snapshot or Git commit. Try rigdiff snapshot --name known-good.");
@@ -151,7 +153,7 @@ function source(ref: string, repo: Repo, load: () => Ledger): Source {
   const files = session.setupChanged
     ? { file: () => UNKNOWN, keys: unique([...setupKeys(), ...Object.keys(setup)]), text: () => undefined }
     : fromSetup({ setup, watched }, () => undefined);
-  return { label: sha, evidence: "file-overlap", fields, ...files };
+  return { label: sha, evidence: "file-overlap", at: ledger.commits.find((commit) => commit.sha === sha)?.at ?? "", fields, ...files };
 }
 
 /** Any snapshot may hold the text. Identical text has the same fingerprint wherever it came from. */
@@ -171,7 +173,7 @@ function savedText(repo: Repo, hash: string): string | undefined {
 /** Watched but unreadable, as opposed to never watched. */
 const unavailable = (side: Source, key: string): boolean => side.keys.includes(key) && side.file(key) === UNKNOWN;
 
-/** Named/current comparisons run entirely without transcript access or a ledger scan. */
+/** Named and current comparisons never read transcripts. They read recorded events only to name an editor. */
 export function runComparison(command: "snapshot" | "compare", args: string[], repo: Repo, load: () => Ledger): string {
   const json = args.includes("--json");
   const inputs = args.filter((arg) => arg !== "--json");
@@ -203,6 +205,15 @@ export function runComparison(command: "snapshot" | "compare", args: string[], r
     // One side never watched this name and the other has no such file: nothing worth reporting.
     else if (unavailable(before, key) || unavailable(after, key) || (a !== "absent" && b !== "absent")) unknown.push("file:" + key);
   }
+  // Skip the recorded history unless it exists and could say something about a changed project file.
+  const projectFiles = changes.filter(({ field }) => field.startsWith("file:") && !field.startsWith("file:~/"));
+  if (projectFiles.length && bytes(eventsFile(repo))) {
+    const [start, end] = Date.parse(before.at) <= Date.parse(after.at) ? [before.at, after.at] : [after.at, before.at];
+    for (const change of projectFiles) {
+      const edit = lastEdit(once(), shortHash(repo.top), change.field.slice(5), start, end);
+      if (edit) change.edit = edit;
+    }
+  }
   const next: string[] = [];
   if (changes.some((c) => c.field.startsWith("file:"))) next.push("Next: undo one change, then repeat the same small task.");
   if (changes.some((c) => !c.field.startsWith("file:"))) next.push("Next: check the reported settings in the agent, then change one at a time.");
@@ -216,15 +227,16 @@ export function runComparison(command: "snapshot" | "compare", args: string[], r
   const describe = (c: Change): string[] => {
     const name = visible(key(c.field));
     if (!c.field.startsWith("file:")) return [`  ${name}  ${visible(c.from)} → ${visible(c.to)}`];
-    if (c.from === "absent") return [`  ${name}  added`];
-    if (c.to === "absent") return [`  ${name}  removed`];
-    if (!isInstruction(name)) return [`  ${name}  changed (settings can hold secrets, so contents are not shown)`];
+    const by = editedBy(c.edit);
+    if (c.from === "absent") return [`  ${name}  added${by}`];
+    if (c.to === "absent") return [`  ${name}  removed${by}`];
+    if (!isInstruction(name)) return [`  ${name}  changed (settings can hold secrets, so contents are not shown)${by}`];
     const text = (side: Source, hash: string) => side.text(name, hash) ?? instructionText(repo.top, name, hash) ??
       savedText(repo, hash) ?? (name.startsWith("~/") ? undefined : textFromGit(repo.top, name, hash));
     const a = text(before, c.from);
     const b = text(after, c.to);
-    if (a === undefined || b === undefined) return [`  ${name}  changed (${a === undefined ? "earlier" : "later"} text was not saved)`];
-    return [`  ${name}  changed`, ...renderLines(a, b).map((line) => "    " + line)];
+    if (a === undefined || b === undefined) return [`  ${name}  changed (${a === undefined ? "earlier" : "later"} text was not saved)${by}`];
+    return [`  ${name}  changed${by}`, ...renderLines(a, b).map((line) => "    " + line)];
   };
   // Snapshots never contain a model or effort, so listing them as unknown every time says nothing.
   const sessions = from.evidence === "file-overlap" || to.evidence === "file-overlap";

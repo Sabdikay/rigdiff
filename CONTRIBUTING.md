@@ -33,7 +33,7 @@ npm run check
 | Git hooks and removal | [Installer](src/install.ts) | [Existing user configuration](test/install.test.ts) |
 | CLI behavior | [Commands](src/cli.ts) | [Disposable repositories](test/e2e.test.ts) |
 
-Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before changing capture, attribution or storage. Discuss changes to the ledger schema, new agent integrations and new dependencies in an issue before a substantial implementation.
+Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before changing capture, attribution or storage. Discuss changes to the ledger schema, new recording hooks and new dependencies in an issue first. An agent file needs no discussion.
 
 ## From reproduction to review
 
@@ -47,4 +47,6 @@ Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before c
 
 **AI-assisted pull requests are welcome.** Point your agent at [AGENTS.md](AGENTS.md). Say in the pull request that an agent helped. The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
 
-Contributions are licensed under [Apache-2.0](LICENSE).
+## License
+
+You keep the copyright to your work and license it under [Apache-2.0](LICENSE), like the rest of the project. Contribute only what you wrote or have the right to submit.

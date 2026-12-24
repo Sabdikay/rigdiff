@@ -79,9 +79,9 @@ function roots(top: string, env: NodeJS.ProcessEnv): { base: string; prefix: str
 
 const isPattern = (value: string): boolean => value.includes("*");
 
-/** Instructions first, then settings. Project files come before home files. */
+/** Main instructions, then dot folders, then settings. Project files come before home files. */
 export function byKey(a: string, b: string): number {
-  const rank = (key: string) => (key.startsWith("~/") ? 2 : 0) + (isInstruction(key) ? 0 : 1);
+  const rank = (key: string) => (key.startsWith("~/") ? 4 : 0) + (isInstruction(key) ? 0 : 2) + (key.startsWith(".") ? 1 : 0);
   return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
