@@ -16,7 +16,7 @@ import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logErro
 import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const HELP = `rigdiff ${VERSION}: did your agent get worse, or did your setup change?
 

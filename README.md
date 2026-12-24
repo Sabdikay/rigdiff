@@ -26,21 +26,14 @@ Runs on your machine. No account, no telemetry, no model calls, no dependencies.
 
 ## Try it
 
-You need Git and Node.js 22.18 or newer, on macOS or Linux.
+In any Git project, with nothing to install:
 
 ```sh
-git clone https://github.com/Sabdikay/rigdiff ~/.rigdiff
-alias rigdiff="node ~/.rigdiff/src/cli.ts"
+npx rigdiff snapshot --name good   # on a day the agent behaves
+npx rigdiff compare good           # on a day it doesn't
 ```
 
-Then, in any Git project:
-
-```sh
-rigdiff snapshot --name good   # on a day the agent behaves
-rigdiff compare good           # on a day it doesn't
-```
-
-Add the alias to your shell profile to keep it. To see it work in a few seconds without touching your projects, run `npm run demo` in `~/.rigdiff`.
+To keep it, run `npm install -g rigdiff`. Then the command is just `rigdiff`. You need Git and Node.js 22.18 or newer, on macOS or Linux.
 
 ## When you'd reach for it
 
@@ -84,6 +77,7 @@ Pull requests written with a coding agent are welcome. [AGENTS.md](AGENTS.md) te
 Optional hooks connect Claude Code and Codex sessions to the commits they made, including the ones you later reverted. They also note when an agent edits its own instructions.
 
 ```sh
+npm install -g rigdiff
 rigdiff init --agent claude          # preview
 rigdiff init --agent claude --write  # install
 rigdiff changes
@@ -100,8 +94,8 @@ https://github.com/user-attachments/assets/21460f89-ca59-4220-9ebb-e84919ddcc8c
 One call answers "what changed in my setup?" without loading transcripts:
 
 ```sh
-rigdiff compare good --json   # fingerprints and field names, no file text
-rigdiff compare good          # the same, with changed lines
+npx -y rigdiff compare good --json   # fingerprints and field names, no file text
+npx -y rigdiff compare good          # the same, with changed lines
 ```
 
 [JSON format and integration guide](docs/AGENTS.md)

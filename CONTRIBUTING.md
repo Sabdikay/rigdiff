@@ -45,7 +45,7 @@ Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before c
 
 ## Working with coding agents
 
-**AI-assisted pull requests are welcome.** Point your agent at [AGENTS.md](AGENTS.md). Say in the pull request that an agent helped. The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
+**AI-assisted pull requests are welcome.** Point your agent at [AGENTS.md](AGENTS.md). The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
 
 ## License
 

@@ -7,6 +7,7 @@ Snapshots work without any setup. Add recording if you also want to know which m
 Preview the changes first. Without a selector, `init` targets Claude Code and Codex. Select `claude`, `codex` or `gemini` individually. For compatibility, `--agent all` still targets Claude Code and Codex. Experimental Gemini CLI hooks require a separate `--agent gemini`. Installing hooks changes local settings and Git exclusions. Take a private backup of any settings you need to restore byte for byte.
 
 ```sh
+npm install -g rigdiff
 rigdiff init --agent claude
 rigdiff init --agent claude --write
 rigdiff status

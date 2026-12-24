@@ -1,6 +1,6 @@
 {
   "name": "rigdiff",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Did your coding agent get worse, or did your setup change? A change recorder for AGENTS.md, CLAUDE.md, skills and settings.",
   "license": "Apache-2.0",
   "repository": {

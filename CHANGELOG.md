@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.2.1
+
+- `init` refuses to install hooks when rigdiff runs through `npx`, because that folder is temporary. Install rigdiff first with `npm install -g rigdiff`.
+- The README and guides use the npm package.
+
 ## 0.2.0
 
 - `compare` shows the lines that changed in instruction files. `compare good` compares with the current setup.

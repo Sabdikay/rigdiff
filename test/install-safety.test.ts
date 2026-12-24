@@ -40,6 +40,17 @@ function apply(steps: Step[]) {
   for (const step of steps) step.apply?.();
 }
 
+test("hooks are never installed from a folder that a package runner may delete", (t) => {
+  const { root, repo, settings, hook } = fixture(t);
+  for (const folder of [".npm/_npx/fde5929f", ".cache/pnpm/dlx/abc", "bunx-501-rigdiff@latest"]) {
+    const script = path.join(root, "home", folder, "node_modules/rigdiff/dist/cli.js");
+    assert.throws(() => planInstall(repo, ["claude"], script), /npm install -g rigdiff/, folder);
+    assert.doesNotThrow(() => planUninstall(repo, script), "removal still works");
+  }
+  assert.equal(existsSync(settings), false);
+  assert.equal(existsSync(hook), false);
+});
+
 test("a refused post-commit hook says which line to add by hand", (t) => {
   const { git, install, hook } = fixture(t);
   const line = /add this line to your own post-commit hook: rigdiff hook git >\/dev\/null 2>&1 \|\| true/;

@@ -1,24 +1,25 @@
 # Try rigdiff in a second repository
 
-Start with a question you can answer in one session. Did the instruction files change since the last good run? You need Git, Node.js 22.18+ and a trusted checkout. Examples use a POSIX shell.
+Start with a question you can answer in one session. Did the instruction files change since the last good run? You need Git and Node.js 22.18+. Examples use a POSIX shell.
 
 ## One project, no installation
 
-From the rigdiff checkout, set the path once. Switch to the Git project you want to inspect.
-
 ```sh
-RIGDIFF="$PWD/src/cli.ts"
 cd /path/to/your/project
-node "$RIGDIFF" snapshot --name before-edit
+npx rigdiff snapshot --name before-edit
 # Make the planned setup change, then run
-node "$RIGDIFF" compare before-edit current --plan
+npx rigdiff compare before-edit --plan
 ```
 
 Try it with a harmless instruction change in a throwaway project first. This writes a named baseline under the Git common directory. It does not install hooks or record events. Names are unique and shared across worktrees. A baseline cannot restore a file. See [storage and cleanup](PRIVACY.md).
 
-## Optional local development dependency
+## Pin it for a project
 
-Use this route if the project benefits from a repeatable local command. Build your own archive from a reviewed revision. No registry release is required.
+`npm install --save-dev rigdiff` gives everyone on the project the same version.
+
+## Build it from reviewed source
+
+Use this route if you want to run only code you have reviewed. It builds a local archive and needs no registry.
 
 ```sh
 # Start in a clean rigdiff checkout
