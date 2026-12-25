@@ -3,9 +3,13 @@
 ## 0.2.4
 
 - New: GitHub Copilot. rigdiff now watches its instructions, prompts, agents, skills, hooks and settings. Copilot also reads `CLAUDE.md` and `GEMINI.md`, so those files count for it too. Thanks to @k1lst1x.
+- New: Cursor, which is now called Grok Build. rigdiff watches its rules, skills, agents, commands, hooks and settings. Thanks to @k1lst1x.
+- New: Aider. Aider reads `CONVENTIONS.md` only when you tell it to, and `~/.aider.conf.yml` is not watched yet. Thanks to @Uk4g.
+- New: `rigdiff agents` lists every supported agent and how many of its files exist in the project and in your home folder. Thanks to @k1lst1x.
 - `rigdiff status` explains what to do when recording is paused or full, instead of asking for activity it can't record. Thanks to @k1lst1x.
 - Signed commits are recorded when Git's `log.showSignature` is on. Thanks to @nightlab-agent.
-- More tests for Codex file moves and for the 30-minute edit window. Thanks to @k1lst1x and @manojLuffy.
+- The first screen no longer counts files it can't read, and no longer lists an agent because of another agent's home file.
+- More tests, for Codex file moves, split commits, detached HEADs and the 30-minute edit window. Thanks to @k1lst1x and @manojLuffy. The test suite no longer touches an outside repository when Git variables are set.
 
 ## 0.2.3
 

@@ -1,3 +1,4 @@
+import "./clean-env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildLedger, changePoints, parseReverts, revertedBy, rigOf, mixedFields, sessionForLink } from "../src/ledger.ts";

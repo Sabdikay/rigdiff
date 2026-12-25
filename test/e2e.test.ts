@@ -1,6 +1,7 @@
+import "./clean-env.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -570,6 +571,32 @@ test("a newcomer with nothing saved is sent to the Git history", (t) => {
   assert.match(run("compare", "HEAD~1").stderr, /rigdiff since HEAD~1/);
 });
 
+test("a folder that cannot be read is never shown as a number of files", { skip: process.getuid?.() === 0 && "root can read everything" }, (t) => {
+  const box = sandbox();
+  const folder = path.join(box.home, ".gemini");
+  t.after(() => {
+    chmodSync(folder, 0o700);
+    rmSync(box.root, { recursive: true, force: true });
+  });
+  mkdirSync(folder);
+  chmodSync(folder, 0o000);
+  assert.match(box.run(["agents"]).stdout, /Gemini CLI +0 +unknown/);
+  assert.match(box.run([]).stdout, /Gemini CLI +not readable/);
+});
+
+test("the first screen counts home files only for the agents that read them there", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  mkdirSync(path.join(box.home, ".gemini"));
+  writeFileSync(path.join(box.home, ".gemini", "GEMINI.md"), "home");
+  const home = box.run([]).stdout;
+  assert.match(home, /Gemini CLI +1 file\n/);
+  assert.doesNotMatch(home, /Copilot/, "Copilot reads GEMINI.md in a project, not in ~/.gemini");
+  writeFileSync(path.join(box.repo, "AGENTS.md"), "rules");
+  symlinkSync("AGENTS.md", path.join(box.repo, "CLAUDE.md"));
+  assert.match(box.run([]).stdout, /Claude Code +1 file, some not readable\n/);
+});
+
 test("rigdiff agents lists every agent with file counts and nothing from the files", (t) => {
   const box = sandbox();
   t.after(() => rmSync(box.root, { recursive: true, force: true }));
@@ -599,6 +626,10 @@ test("rigdiff agents lists every agent with file counts and nothing from the fil
   mkdirSync(rules, { recursive: true });
   for (let i = 0; i <= 500; i++) writeFileSync(path.join(rules, `${i}.md`), "");
   assert.deepEqual(rows()["Claude Code"], ["unknown", "0"]);
+
+  // A link is not followed, so its contents are unknown too.
+  symlinkSync(path.join(box.repo, "GEMINI.md"), path.join(box.repo, "CONVENTIONS.md"));
+  assert.deepEqual(rows()["Aider"], ["unknown", "0"]);
 
   assert.match(box.run(["--help"]).stdout, /rigdiff agents/);
   assert.match(box.run(["agents", "extra"]).stderr, /Usage: rigdiff agents/);

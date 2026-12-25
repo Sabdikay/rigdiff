@@ -41,6 +41,8 @@
     "agent-skills",
     "gemini-cli",
     "github-copilot",
+    "cursor",
+    "aider",
     "configuration-drift",
     "claude-code",
     "codex",
