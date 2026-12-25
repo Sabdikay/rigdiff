@@ -569,3 +569,37 @@ test("a newcomer with nothing saved is sent to the Git history", (t) => {
   assert.match(missing.stderr, /No snapshot or commit called "good"\. [\s\S]*rigdiff since "last week"/);
   assert.match(run("compare", "HEAD~1").stderr, /rigdiff since HEAD~1/);
 });
+
+test("rigdiff agents lists every agent with file counts and nothing from the files", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const rows = () => {
+    const { stdout, status } = box.run(["agents"]);
+    assert.equal(status, 0);
+    assert.doesNotMatch(stdout, /private-marker|[a-f0-9]{16}/);
+    return Object.fromEntries(stdout.split("\n\n")[0]!.split("\n").map((line) => line.split(/ {2,}/)).map(([name, ...counts]) => [name, counts]));
+  };
+  const empty = rows();
+  assert.deepEqual(empty.Agent, ["Project", "Home"]);
+  const names = Object.keys(empty).filter((name) => name !== "Agent");
+  assert.ok(names.includes("Claude Code") && names.includes("Codex CLI") && names.includes("Gemini CLI"));
+  for (const name of names) assert.deepEqual(empty[name], ["0", "0"], name);
+
+  mkdirSync(path.join(box.home, ".gemini"));
+  writeFileSync(path.join(box.home, ".gemini", "GEMINI.md"), "private-marker");
+  writeFileSync(path.join(box.repo, "GEMINI.md"), "private-marker");
+  mkdirSync(path.join(box.repo, ".gemini"));
+  writeFileSync(path.join(box.repo, ".gemini", "settings.json"), "private-marker");
+  const found = rows();
+  assert.deepEqual(found["Gemini CLI"], ["2", "1"]);
+  assert.deepEqual(found["Claude Code"], ["0", "0"]);
+
+  // More files than rigdiff will list is not the same as none.
+  const rules = path.join(box.repo, ".claude", "rules");
+  mkdirSync(rules, { recursive: true });
+  for (let i = 0; i <= 500; i++) writeFileSync(path.join(rules, `${i}.md`), "");
+  assert.deepEqual(rows()["Claude Code"], ["unknown", "0"]);
+
+  assert.match(box.run(["--help"]).stdout, /rigdiff agents/);
+  assert.match(box.run(["agents", "extra"]).stderr, /Usage: rigdiff agents/);
+});
