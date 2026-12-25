@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.2.4
+
+- New: GitHub Copilot. rigdiff now watches its instructions, prompts, agents, skills, hooks and settings. Copilot also reads `CLAUDE.md` and `GEMINI.md`, so those files count for it too. Thanks to @k1lst1x.
+- `rigdiff status` explains what to do when recording is paused or full, instead of asking for activity it can't record. Thanks to @k1lst1x.
+- Signed commits are recorded when Git's `log.showSignature` is on. Thanks to @nightlab-agent.
+- More tests for Codex file moves and for the 30-minute edit window. Thanks to @k1lst1x and @manojLuffy.
+
 ## 0.2.3
 
 - New: `rigdiff since "last week"` shows what changed in the project's agent setup, with the lines, the commit and the author. It reads Git, so it works the first time you run it, with nothing saved. A date, commit, tag or branch works too, such as `rigdiff since main`.

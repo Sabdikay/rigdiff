@@ -1,6 +1,6 @@
 {
   "name": "rigdiff",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Did your coding agent get worse, or did your setup change? A change recorder for AGENTS.md, CLAUDE.md, skills and settings.",
   "license": "Apache-2.0",
   "repository": {
@@ -40,6 +40,7 @@
     "claude-md",
     "agent-skills",
     "gemini-cli",
+    "github-copilot",
     "configuration-drift",
     "claude-code",
     "codex",
