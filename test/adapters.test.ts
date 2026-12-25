@@ -264,3 +264,26 @@ test("Codex apply_patch ignores fake patch headers inside added and removed line
   );
   assert.equal(other?.files, undefined);
 });
+
+test("Codex apply_patch with a string command keeps both sides of a move and drops outside paths", () => {
+  const command = [
+    "*** Begin Patch",
+    "*** Update File: src/old.ts",
+    "*** Move to: src/new.ts",
+    "@@",
+    "-const before = 'private-patch-marker';",
+    "+const after = 'private-patch-marker';",
+    "*** Delete File: src/gone.ts",
+    "*** Add File: docs/added.md",
+    "+private-patch-marker",
+    "*** Add File: ../outside-marker.ts",
+    "+private-patch-marker",
+    "*** End Patch",
+  ].join("\n");
+  const payload = { hook_event_name: "PostToolUse", session_id: "s", tool_name: "apply_patch" };
+  const entry = fromCodex({ ...payload, tool_input: { command } }, context);
+  assert.deepEqual(entry?.files, ["src/old.ts", "src/new.ts", "src/gone.ts", "docs/added.md"]);
+  assert.doesNotMatch(JSON.stringify(entry), /private-patch-marker|outside-marker/);
+  // The same patch in a command array gives the same receipt.
+  assert.deepEqual(entry, fromCodex({ ...payload, tool_input: { command: ["apply_patch", command] } }, context));
+});
