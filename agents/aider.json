@@ -1,0 +1,9 @@
+{
+  "name": "Aider",
+  "docs": "https://aider.chat/docs/usage/conventions.html",
+  "project": [
+    "CONVENTIONS.md",
+    ".aider.conf.yml",
+    ".aiderignore"
+  ]
+}
