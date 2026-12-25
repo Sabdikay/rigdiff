@@ -287,3 +287,35 @@ test("Codex apply_patch with a string command keeps both sides of a move and dro
   // The same patch in a command array gives the same receipt.
   assert.deepEqual(entry, fromCodex({ ...payload, tool_input: { command: ["apply_patch", command] } }, context));
 });
+
+test("headCommit records a detached commit without a branch, and names the branch once restored", (t) => {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rig-detached-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: dir, encoding: "utf8", env: { ...process.env, HOME: dir, GIT_CONFIG_GLOBAL: path.join(dir, "empty"), GIT_CONFIG_NOSYSTEM: "1" },
+  }).trim();
+  const commit = (file: string) => {
+    writeFileSync(path.join(dir, file), "synthetic");
+    git("add", "--", file);
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", file);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "-b", "trunk");
+  const first = commit("first.txt");
+  git("checkout", "-q", "--detach");
+  const detached = commit("detached.txt");
+  const repo = findRepo(dir);
+  assert.ok(repo);
+
+  const entry = headCommit(repo);
+  assert.ok(entry);
+  assert.equal(entry.sha, detached);
+  assert.deepEqual(entry.parents, [first]);
+  assert.deepEqual(entry.files, ["detached.txt"]);
+  assert.equal("branch" in entry, false, "HEAD is not a branch name");
+
+  git("checkout", "-q", "trunk");
+  const restored = headCommit(repo);
+  assert.equal(restored?.sha, first);
+  assert.equal(restored?.branch, "trunk");
+});
