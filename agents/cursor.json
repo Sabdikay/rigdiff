@@ -1,18 +1,23 @@
 {
-  "name": "Cursor",
+  "name": "Cursor (Grok Build)",
   "docs": "https://docs.grok.com/build/agents-window/rules",
   "project": [
     "AGENTS.md",
     "**/AGENTS.md",
+    ".cursorrules",
     ".cursor/rules/**/*.mdc",
     ".cursor/skills/**/SKILL.md",
     "**/.cursor/skills/**/SKILL.md",
     ".agents/skills/**/SKILL.md",
     "**/.agents/skills/**/SKILL.md",
     ".cursor/agents/*.md",
+    ".cursor/commands/*.md",
     ".cursor/mcp.json",
     ".cursor/hooks.json",
-    ".cursor/permissions.json"
+    ".cursor/permissions.json",
+    ".cursor/sandbox.json",
+    ".cursorignore",
+    ".cursorindexingignore"
   ],
   "home": [
     {
@@ -20,9 +25,11 @@
       "files": [
         "skills/**/SKILL.md",
         "agents/*.md",
+        "commands/*.md",
         "mcp.json",
         "hooks.json",
-        "permissions.json"
+        "permissions.json",
+        "sandbox.json"
       ]
     },
     {

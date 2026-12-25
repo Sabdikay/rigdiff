@@ -69,8 +69,11 @@ To keep it, run `npm install -g rigdiff`. Then the command is just `rigdiff`. Yo
 | **Claude Code** | `CLAUDE.md`, `AGENTS.md`, rules, skills, subagents, commands, output styles, `.mcp.json`, settings |
 | **Codex CLI** | `AGENTS.md`, `AGENTS.override.md`, skills, hooks, `config.toml` |
 | **Gemini CLI** | `GEMINI.md`, settings |
+| **GitHub Copilot** | `copilot-instructions.md`, `.github/instructions`, `AGENTS.md`, prompts, agents, skills, hooks, MCP, settings |
+| **Cursor** (now Grok Build) | `.cursor/rules`, `.cursorrules`, `AGENTS.md`, skills, agents, commands, hooks, MCP, permissions, sandbox, ignore files |
+| **Aider** | `CONVENTIONS.md`, `.aider.conf.yml`, `.aiderignore` |
 
-That covers the project, nested folders and your home folder. Changed lines are shown for instruction files only. Settings can hold secrets, so rigdiff tells you that they changed and never shows or copies what is in them.
+Run `rigdiff agents` to see which of them have files here. That covers the project, nested folders and your home folder. Changed lines are shown for instruction files only. Settings can hold secrets, so rigdiff tells you that they changed and never shows or copies what is in them.
 
 ## Is your agent missing? Add one file
 

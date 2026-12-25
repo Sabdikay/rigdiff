@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { loadAgents } from "./agents.ts";
+import { UNKNOWN } from "./ledger.ts";
 import { covers, scan } from "./setup.ts";
 import type { Repo } from "./store.ts";
 import { tryGit } from "./util.ts";
@@ -14,25 +15,37 @@ export function snapshotNames(repo: Repo): string[] {
     .sort((a, b) => b.at - a.at).map(({ name }) => name);
 }
 
+interface Count {
+  files: number;
+  /** Something is there that could not be read: a link, a file without permission or a folder that was not listed in full. */
+  unknown: boolean;
+}
+
 /** Every supported agent and how many of its files exist. Shared files count for each agent that reads them. */
-export function agentTable(repo: Repo): string {
-  const { setup } = scan(repo.top);
-  const present = Object.keys(setup).filter((key) => setup[key]);
-  const rows = loadAgents().map((agent) => {
+function countFiles(repo: Repo): { name: string; project: Count; home: Count }[] {
+  const present = Object.entries(scan(repo.top).setup).filter(([, value]) => value);
+  return loadAgents().map((agent) => {
     // "**/NAME.md" would also match a key in the home folder, so count each place on its own.
-    const count = (patterns: string[], home: boolean) => {
-      const found = present.filter((key) => key.startsWith("~/") === home && covers(patterns, key));
-      // A pattern is only listed itself when its folder could not be read in full.
-      return found.some((key) => key.includes("*")) ? "unknown" : String(found.length);
+    const count = (patterns: string[], home: boolean): Count => {
+      const found = present.filter(([key]) => key.startsWith("~/") === home && covers(patterns, key));
+      const known = found.filter(([, value]) => value !== UNKNOWN);
+      return { files: known.length, unknown: known.length < found.length };
     };
-    return [agent.name, count(agent.project, false), count(agent.home.flatMap(({ dir, files }) => files.map((file) => `~/${dir}/${file}`)), true)];
+    return { name: agent.name, project: count(agent.project, false),
+      home: count(agent.home.flatMap(({ dir, files }) => files.map((file) => `~/${dir}/${file}`)), true) };
   });
+}
+
+export function agentTable(repo: Repo): string {
+  const rows = countFiles(repo).map(({ name, project, home }) =>
+    [name, ...[project, home].map(({ files, unknown }) => (unknown ? UNKNOWN : String(files)))]);
   const table = [["Agent", "Project", "Home"], ...rows];
   const widths = [0, 1].map((column) => Math.max(...table.map((row) => row[column]!.length)));
   return [
     ...table.map((row) => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ")),
     "",
     "A file that several agents read counts for each of them.",
+    ...(rows.some((row) => row.includes(UNKNOWN)) ? ["unknown: something there is a link or cannot be read."] : []),
   ].join("\n");
 }
 
@@ -41,19 +54,15 @@ export function welcome(repo: Repo | null, command: string): string {
   const lines = ["rigdiff: did your agent get worse, or did your setup change?", ""];
   const more = `Everything else: ${command} help`;
   if (!repo) return [...lines, "Open a Git project first, then run this again.", "", more].join("\n");
-  const { setup } = scan(repo.top);
-  const files = Object.keys(setup).filter((key) => setup[key] && !key.includes("*"));
-  const found = loadAgents().map((agent) => {
-    const patterns = [...agent.project, ...agent.home.flatMap(({ dir, files }) => files.map((file) => `~/${dir}/${file}`))];
-    return { name: agent.name, count: files.filter((key) => covers(patterns, key)).length };
-  }).filter(({ count }) => count);
+  const found = countFiles(repo).map(({ name, project, home }) =>
+    ({ name, count: project.files + home.files, unknown: project.unknown || home.unknown })).filter(({ count, unknown }) => count || unknown);
   if (!found.length) {
     return [...lines, "No setup files found yet. They are the files that guide a coding agent, such as AGENTS.md or CLAUDE.md.",
       `Agents rigdiff knows: ${loadAgents().map((agent) => agent.name).join(", ")}.`, "", more].join("\n");
   }
   const width = Math.max(...found.map(({ name }) => name.length));
-  lines.push("Setup found here and in your home folder", ...found.map(({ name, count }) =>
-    `  ${name.padEnd(width)}  ${count} file${count === 1 ? "" : "s"}`), "");
+  lines.push("Setup found here and in your home folder", ...found.map(({ name, count, unknown }) =>
+    `  ${name.padEnd(width)}  ${count ? `${count} file${count === 1 ? "" : "s"}${unknown ? ", some not readable" : ""}` : "not readable"}`), "");
   const saved = snapshotNames(repo);
   if (saved.length) {
     lines.push(`Saved: ${saved.slice(0, 5).join(", ")}${saved.length > 5 ? ` and ${saved.length - 5} more` : ""}`,
