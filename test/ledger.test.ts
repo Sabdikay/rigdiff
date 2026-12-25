@@ -245,6 +245,17 @@ test("only unambiguous revert prefixes count, and exact references win", () => {
   assert.equal(revertedBy("abc12340", refs), "r2");
 });
 
+test("an edit is fresh through 30 minutes and has a review gap one millisecond later", () => {
+  const linksAt = (at: string) => buildLedger([
+    event("a", t(0), { files: ["x", "y"] }),
+    commit("c", at, ["x", "z"]),
+  ]).links;
+  const link = { sha: "c", session: "a", agent: "claude-code", worktree: "main", files: ["x"], strength: "strong" };
+  const boundary = t(30);
+  assert.deepEqual(linksAt(boundary), [link]);
+  assert.deepEqual(linksAt(new Date(Date.parse(boundary) + 1).toISOString()), [{ ...link, gapMinutes: 30 }]);
+});
+
 test("an edit reviewed for up to eight hours still links, unless a session edited the file more recently", () => {
   const [link] = buildLedger([event("a", t(0), { files: ["x"] }), commit("late", t(45), ["x"])]).links;
   assert.deepEqual([link?.strength, link?.files, link?.gapMinutes], ["strong", ["x"], 45]);
