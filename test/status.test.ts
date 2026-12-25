@@ -73,3 +73,17 @@ test("a resolved record does not count as seen", () => {
   const records: LedgerRecord[] = [resolved];
   assert.deepEqual(seenLines({ ...all, codex: false, "git post-commit": false }, records), ["seen    claude-code nothing yet", checkClaude]);
 });
+
+test("stopped recording keeps what was seen and replaces prompts that cannot succeed", () => {
+  const records = [event("codex", "2026-12-18T10:00:00Z")];
+  const [seen, ...checks] = seenLines(all, records);
+  assert.deepEqual(checks, [checkClaude, checkGit]);
+  for (const [state, next] of [["paused", /rigdiff enable/], ["full", /rigdiff privacy.*preview.*rigdiff purge/]] as const) {
+    const lines = seenLines(all, records, state);
+    assert.equal(lines[0], seen);
+    assert.equal(lines.length, 2);
+    assert.match(lines[1] ?? "", next);
+    assert.doesNotMatch(lines[1] ?? "", /--write/);
+    assert.deepEqual(seenLines({ codex: false }, records, state), [lines[1]]);
+  }
+});
