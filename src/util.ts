@@ -8,7 +8,8 @@ export function shortHash(input: string | Buffer): string {
 }
 
 export function git(args: string[], cwd: string): string {
-  return execFileSync("git", args, {
+  // log.showSignature would print verification lines ahead of the requested format.
+  return execFileSync("git", ["-c", "log.showSignature=false", ...args], {
     cwd,
     env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
     encoding: "utf8",
