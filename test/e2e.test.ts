@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -263,6 +263,37 @@ test("status shows whether each installed hook has recorded anything", () => {
   assert.ok((hooksAt as number) < (seenAt as number));
   assert.ok((seenAt as number) < (checkAt as number));
   assert.ok((checkAt as number) < (errorsAt as number));
+});
+
+test("status explains paused and full recording without changing either", () => {
+  const box = sandbox();
+  assert.equal(box.run(["init", "--write"]).status, 0);
+  box.hook("claude", "2026-12-18T10:00:00Z", { hook_event_name: "UserPromptSubmit", session_id: "s1" });
+  const dir = path.join(box.repo, ".git", "rigdiff");
+  const ledger = readFileSync(path.join(dir, "events.jsonl"), "utf8");
+  const status = (state: string) => {
+    const files = readdirSync(dir).sort();
+    const { stdout } = box.run(["status"]);
+    assert.match(stdout, new RegExp(`event bytes · recording ${state}`));
+    assert.match(stdout, /claude-code installed/);
+    assert.match(stdout, /seen {4}claude-code 2026-/);
+    assert.deepEqual(readdirSync(dir).sort(), files);
+    assert.equal(readFileSync(path.join(dir, "events.jsonl"), "utf8"), ledger);
+    return stdout.split("\n").filter((line) => line.startsWith("check   "));
+  };
+  const enabled = status("enabled");
+  assert.equal(enabled.length, 2);
+  assert.match(enabled.join("\n"), /Make a commit to test it/);
+
+  assert.equal(box.run(["disable"]).status, 0);
+  assert.deepEqual(status("paused"), ["check   recording is paused, so hooks record nothing. Resume with rigdiff enable."]);
+  assert.equal(box.run(["enable"]).status, 0);
+  writeFileSync(path.join(dir, "full"), "");
+  const full = status("full");
+  assert.equal(full.length, 1);
+  assert.match(full[0] ?? "", /recording is full/);
+  rmSync(path.join(dir, "full"));
+  assert.deepEqual(status("enabled"), enabled);
 });
 
 test("pause, preview purge and resume with a retained named baseline", () => {

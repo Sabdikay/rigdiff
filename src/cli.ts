@@ -284,7 +284,7 @@ function main(args: string[]): void {
           `        ${count("event", "hook event")}, ${count("resolved", "transcript read")}, ${count("commit", "commit")}`,
           `storage ${bytes(eventsFile(repo))} / ${LIMIT} event bytes · recording ${recording(repo)}`,
           `hooks   ${state}`,
-          ...seenLines(hooks, records),
+          ...seenLines(hooks, records, recording(repo)),
           `errors  ${errorLines.length ? `${errorLines.length} (latest: ${errorLines.at(-1)})` : "none"}`,
         ].join("\n") + "\n",
       );
