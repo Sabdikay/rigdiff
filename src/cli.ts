@@ -13,7 +13,7 @@ import { scan } from "./setup.ts";
 import { runSince } from "./since.ts";
 import { seenLines } from "./status.ts";
 import { runComparison } from "./compare.ts";
-import { welcome } from "./welcome.ts";
+import { agentTable, welcome } from "./welcome.ts";
 import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
 import type { AgentName } from "./types.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
@@ -26,6 +26,7 @@ Usage
   rigdiff since ["last week" | COMMIT] [--json]        Show setup changes from Git. Works with nothing saved
   rigdiff snapshot [--name NAME [--no-text]] [--json]  Save today's setup. --no-text keeps fingerprints only
   rigdiff compare FROM [TO] [--plan] [--json]          Show what changed since a name or git:REF. TO defaults to current
+  rigdiff agents                                       List supported agents and how many of their files exist here
   rigdiff privacy                                      Inspect local recording and size limits
   rigdiff disable | enable                             Pause or resume automatic recording across worktrees
   rigdiff purge [--write]                              Preview or delete events and errors, then leave paused
@@ -203,6 +204,11 @@ function main(args: string[]): void {
       } else {
         console.log("Preview only. purge --write pauses all worktrees and deletes events.jsonl and errors.log in " + repo.dir + ". Named snapshots and hooks retained.");
       }
+      return;
+    }
+    case "agents": {
+      if (rest.length) fail("Usage: rigdiff agents");
+      console.log(agentTable(openRepo()));
       return;
     }
     case "privacy": {

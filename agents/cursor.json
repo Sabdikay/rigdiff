@@ -1,0 +1,35 @@
+{
+  "name": "Cursor",
+  "docs": "https://docs.grok.com/build/agents-window/rules",
+  "project": [
+    "AGENTS.md",
+    "**/AGENTS.md",
+    ".cursor/rules/**/*.mdc",
+    ".cursor/skills/**/SKILL.md",
+    "**/.cursor/skills/**/SKILL.md",
+    ".agents/skills/**/SKILL.md",
+    "**/.agents/skills/**/SKILL.md",
+    ".cursor/agents/*.md",
+    ".cursor/mcp.json",
+    ".cursor/hooks.json",
+    ".cursor/permissions.json"
+  ],
+  "home": [
+    {
+      "dir": ".cursor",
+      "files": [
+        "skills/**/SKILL.md",
+        "agents/*.md",
+        "mcp.json",
+        "hooks.json",
+        "permissions.json"
+      ]
+    },
+    {
+      "dir": ".agents",
+      "files": [
+        "skills/**/SKILL.md"
+      ]
+    }
+  ]
+}
