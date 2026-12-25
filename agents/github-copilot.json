@@ -1,0 +1,47 @@
+{
+  "name": "GitHub Copilot",
+  "docs": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+  "project": [
+    ".github/copilot-instructions.md",
+    ".github/instructions/**/*.instructions.md",
+    "AGENTS.md",
+    "**/AGENTS.md",
+    "CLAUDE.md",
+    "**/CLAUDE.md",
+    ".claude/CLAUDE.md",
+    "GEMINI.md",
+    "**/GEMINI.md",
+    "REVIEW.md",
+    ".github/prompts/*.prompt.md",
+    ".github/agents/*.md",
+    ".github/skills/**/SKILL.md",
+    ".claude/skills/**/SKILL.md",
+    ".agents/skills/**/SKILL.md",
+    ".github/hooks/*.json",
+    ".github/copilot/settings.json",
+    ".github/copilot/settings.local.json",
+    ".github/mcp.json",
+    ".mcp.json"
+  ],
+  "home": [
+    {
+      "dir": ".copilot",
+      "env": "COPILOT_HOME",
+      "files": [
+        "copilot-instructions.md",
+        "instructions/**/*.instructions.md",
+        "agents/*.agent.md",
+        "skills/**/SKILL.md",
+        "hooks/*.json",
+        "settings.json",
+        "mcp-config.json"
+      ]
+    },
+    {
+      "dir": ".agents",
+      "files": [
+        "skills/**/SKILL.md"
+      ]
+    }
+  ]
+}
