@@ -14,6 +14,28 @@ export function snapshotNames(repo: Repo): string[] {
     .sort((a, b) => b.at - a.at).map(({ name }) => name);
 }
 
+/** Every supported agent and how many of its files exist. Shared files count for each agent that reads them. */
+export function agentTable(repo: Repo): string {
+  const { setup } = scan(repo.top);
+  const present = Object.keys(setup).filter((key) => setup[key]);
+  const rows = loadAgents().map((agent) => {
+    // "**/NAME.md" would also match a key in the home folder, so count each place on its own.
+    const count = (patterns: string[], home: boolean) => {
+      const found = present.filter((key) => key.startsWith("~/") === home && covers(patterns, key));
+      // A pattern is only listed itself when its folder could not be read in full.
+      return found.some((key) => key.includes("*")) ? "unknown" : String(found.length);
+    };
+    return [agent.name, count(agent.project, false), count(agent.home.flatMap(({ dir, files }) => files.map((file) => `~/${dir}/${file}`)), true)];
+  });
+  const table = [["Agent", "Project", "Home"], ...rows];
+  const widths = [0, 1].map((column) => Math.max(...table.map((row) => row[column]!.length)));
+  return [
+    ...table.map((row) => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ")),
+    "",
+    "A file that several agents read counts for each of them.",
+  ].join("\n");
+}
+
 /** What someone sees when they type only the name of the tool. Reads, never writes. */
 export function welcome(repo: Repo | null, command: string): string {
   const lines = ["rigdiff: did your agent get worse, or did your setup change?", ""];
