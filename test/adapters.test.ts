@@ -143,6 +143,35 @@ test("Git paths preserve Unicode, spaces and embedded delimiters", () => {
   assert.deepEqual(headCommit(repo)?.files.sort(), files.sort());
 });
 
+test("a signed commit is recorded when log.showSignature is on", () => {
+  const git = (args: string[], input?: string) => execFileSync("git", args, {
+    cwd: top, input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"],
+    env: { ...process.env, HOME: top, GIT_CONFIG_GLOBAL: path.join(top, "empty"), GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_COUNT: "0", GIT_CONFIG_PARAMETERS: "", GIT_DEFAULT_HASH: "sha1" },
+  }).trimEnd();
+  git(["init", "-q"]);
+  git(["config", "log.showSignature", "true"]);
+  writeFileSync(path.join(top, "a.ts"), "x");
+  git(["read-tree", "--empty"]);
+  git(["add", "a.ts"]);
+  // A made-up signature needs no key. Git still prints "No signature" before the format.
+  const who = "Test <test@example.invalid> 1790000000 +0000";
+  const sha = git(["hash-object", "-t", "commit", "-w", "--stdin"], [
+    `tree ${git(["write-tree"])}`, `author ${who}`, `committer ${who}`,
+    "gpgsig -----BEGIN SSH SIGNATURE-----", " ", " synthetic", " -----END SSH SIGNATURE-----",
+    "", "signed", "", "Co-authored-by: Claude <noreply@example.invalid>", "",
+  ].join("\n"));
+  git(["update-ref", "HEAD", sha]);
+  assert.notEqual(git(["log", "-1", "--format=%cI"]), git(["log", "-1", "--no-show-signature", "--format=%cI"]));
+  const repo = findRepo(top);
+  assert.ok(repo);
+  const commit = headCommit(repo);
+  assert.equal(commit?.at, "2026-09-21T14:13:20.000Z");
+  assert.deepEqual(commit?.parents, []);
+  assert.deepEqual(commit?.files, ["a.ts"]);
+  assert.deepEqual(commit?.aiTrailers, ["Co-authored-by: Claude"]);
+});
+
 test("read-only Claude tools do not create edit evidence", () => {
   for (const tool_name of ["Read", "Unrecognized", "Edit"]) {
     const event = fromClaude({ session_id: "s", hook_event_name: "PostToolUse", tool_name,
@@ -234,4 +263,27 @@ test("Codex apply_patch ignores fake patch headers inside added and removed line
     context,
   );
   assert.equal(other?.files, undefined);
+});
+
+test("Codex apply_patch with a string command keeps both sides of a move and drops outside paths", () => {
+  const command = [
+    "*** Begin Patch",
+    "*** Update File: src/old.ts",
+    "*** Move to: src/new.ts",
+    "@@",
+    "-const before = 'private-patch-marker';",
+    "+const after = 'private-patch-marker';",
+    "*** Delete File: src/gone.ts",
+    "*** Add File: docs/added.md",
+    "+private-patch-marker",
+    "*** Add File: ../outside-marker.ts",
+    "+private-patch-marker",
+    "*** End Patch",
+  ].join("\n");
+  const payload = { hook_event_name: "PostToolUse", session_id: "s", tool_name: "apply_patch" };
+  const entry = fromCodex({ ...payload, tool_input: { command } }, context);
+  assert.deepEqual(entry?.files, ["src/old.ts", "src/new.ts", "src/gone.ts", "docs/added.md"]);
+  assert.doesNotMatch(JSON.stringify(entry), /private-patch-marker|outside-marker/);
+  // The same patch in a command array gives the same receipt.
+  assert.deepEqual(entry, fromCodex({ ...payload, tool_input: { command: ["apply_patch", command] } }, context));
 });

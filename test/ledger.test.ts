@@ -245,6 +245,17 @@ test("only unambiguous revert prefixes count, and exact references win", () => {
   assert.equal(revertedBy("abc12340", refs), "r2");
 });
 
+test("an edit is fresh through 30 minutes and has a review gap one millisecond later", () => {
+  const linksAt = (at: string) => buildLedger([
+    event("a", t(0), { files: ["x", "y"] }),
+    commit("c", at, ["x", "z"]),
+  ]).links;
+  const link = { sha: "c", session: "a", agent: "claude-code", worktree: "main", files: ["x"], strength: "strong" };
+  const boundary = t(30);
+  assert.deepEqual(linksAt(boundary), [link]);
+  assert.deepEqual(linksAt(new Date(Date.parse(boundary) + 1).toISOString()), [{ ...link, gapMinutes: 30 }]);
+});
+
 test("an edit reviewed for up to eight hours still links, unless a session edited the file more recently", () => {
   const [link] = buildLedger([event("a", t(0), { files: ["x"] }), commit("late", t(45), ["x"])]).links;
   assert.deepEqual([link?.strength, link?.files, link?.gapMinutes], ["strong", ["x"], 45]);
@@ -298,4 +309,23 @@ test("a setup change says when an agent edited the file between the two sessions
     start("d", 30, "dddd"),
   ]), new Map());
   assert.deepEqual(points.map((p) => p.changes[0]?.edit), [{ agent: "claude-code", at: t(1) }, undefined, undefined]);
+});
+
+test("one edit of two files supports a commit for each file, and neither twice", () => {
+  const ledger = buildLedger([
+    event("s", "2026-12-01T10:00:00.000Z", { files: ["a.ts", "b.ts"] }),
+    commit("aaaaaaa1", "2026-12-01T10:05:00.000Z", ["a.ts"]),
+    commit("bbbbbbb2", "2026-12-01T10:06:00.000Z", ["b.ts"]),
+    commit("aaaaaaa3", "2026-12-01T10:07:00.000Z", ["a.ts"]),
+  ]);
+  const strong = ledger.links.filter((link) => link.strength === "strong");
+  assert.deepEqual(strong.map(({ sha, files }) => [sha, files]), [
+    ["aaaaaaa1", ["a.ts"]],
+    ["bbbbbbb2", ["b.ts"]],
+  ]);
+  // Without a new edit the third commit is only close in time.
+  assert.deepEqual(
+    ledger.links.filter((link) => link.sha === "aaaaaaa3").map(({ strength, files }) => [strength, files]),
+    [["weak", []]],
+  );
 });
