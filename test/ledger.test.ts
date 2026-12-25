@@ -310,3 +310,22 @@ test("a setup change says when an agent edited the file between the two sessions
   ]), new Map());
   assert.deepEqual(points.map((p) => p.changes[0]?.edit), [{ agent: "claude-code", at: t(1) }, undefined, undefined]);
 });
+
+test("one edit of two files supports a commit for each file, and neither twice", () => {
+  const ledger = buildLedger([
+    event("s", "2026-12-01T10:00:00.000Z", { files: ["a.ts", "b.ts"] }),
+    commit("aaaaaaa1", "2026-12-01T10:05:00.000Z", ["a.ts"]),
+    commit("bbbbbbb2", "2026-12-01T10:06:00.000Z", ["b.ts"]),
+    commit("aaaaaaa3", "2026-12-01T10:07:00.000Z", ["a.ts"]),
+  ]);
+  const strong = ledger.links.filter((link) => link.strength === "strong");
+  assert.deepEqual(strong.map(({ sha, files }) => [sha, files]), [
+    ["aaaaaaa1", ["a.ts"]],
+    ["bbbbbbb2", ["b.ts"]],
+  ]);
+  // Without a new edit the third commit is only close in time.
+  assert.deepEqual(
+    ledger.links.filter((link) => link.sha === "aaaaaaa3").map(({ strength, files }) => [strength, files]),
+    [["weak", []]],
+  );
+});
