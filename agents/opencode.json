@@ -21,6 +21,7 @@
     "**/.opencode/commands/**/*.md",
     ".opencode/command/**/*.md",
     ".opencode/skills/*.md",
+    "**/.opencode/skills/*.md",
     ".opencode/skills/**/SKILL.md",
     "**/.opencode/skills/**/SKILL.md",
     ".opencode/skill/**/SKILL.md",
@@ -30,9 +31,13 @@
     ".opencode/plugin/*.ts",
     ".opencode/plugin/*.js",
     ".claude/skills/*.md",
+    "**/.claude/skills/*.md",
     ".claude/skills/**/SKILL.md",
+    "**/.claude/skills/**/SKILL.md",
     ".agents/skills/*.md",
-    ".agents/skills/**/SKILL.md"
+    "**/.agents/skills/*.md",
+    ".agents/skills/**/SKILL.md",
+    "**/.agents/skills/**/SKILL.md"
   ],
   "home": [
     {
