@@ -1,3 +1,4 @@
+import "./clean-env.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, truncateSync, readFileSync, symlinkSync } from "node:fs";

@@ -1,3 +1,4 @@
+import "./clean-env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildLedger, changePoints, parseReverts, revertedBy, rigOf, mixedFields, sessionForLink } from "../src/ledger.ts";
@@ -328,4 +329,23 @@ test("one edit of two files supports a commit for each file, and neither twice",
     ledger.links.filter((link) => link.sha === "aaaaaaa3").map(({ strength, files }) => [strength, files]),
     [["weak", []]],
   );
+});
+
+test("at the same timestamp receipt order decides, and a late edit supports only a later commit", () => {
+  const edit = (minute: number) => event("a", t(minute), { files: ["x"] });
+  const links = (records: LedgerRecord[]) =>
+    buildLedger(records).links.map(({ sha, strength, files, gapMinutes }) => [sha, strength, files, gapMinutes]);
+
+  assert.deepEqual(links([edit(5), commit("after", t(5), ["x"])]), [["after", "strong", ["x"], undefined]]);
+  assert.deepEqual(links([commit("before", t(5), ["x"]), edit(5)]), []);
+
+  // The first edit was made before the commit but its hook arrived after it. The commit keeps no link,
+  // even when its receipt is repeated, and the edit is still there for the next commit.
+  for (const late of [edit(4), edit(5)]) {
+    const first = commit("first", t(5), ["x"]);
+    assert.deepEqual(links([first, late, first, commit("next", t(5), ["x"]), commit("third", t(5), ["x"])]), [
+      ["next", "strong", ["x"], undefined],
+      ["third", "weak", [], undefined],
+    ]);
+  }
 });
