@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { loadAgents, parseAgent } from "../src/agents.ts";
-import { scan } from "../src/setup.ts";
+import { covers, scan } from "../src/setup.ts";
 import { git } from "../src/util.ts";
 
 const folder = new URL("../agents/", import.meta.url);
@@ -54,6 +54,25 @@ for (const name of files) {
     }
   });
 }
+
+test("OpenCode skills are found in nested folders, as SKILL.md and as flat Markdown", (t) => {
+  const agent = loadAgents().find(({ id }) => id === "opencode");
+  assert.ok(agent);
+  const { top, env } = sandbox(t);
+  for (const folder of [".opencode", ".claude", ".agents"]) {
+    const skills = `packages/web/${folder}/skills`;
+    for (const key of [`${skills}/review.md`, `${skills}/release/SKILL.md`, `${skills}/team/release/SKILL.md`]) {
+      write(path.join(top, key), "synthetic");
+      // Other agents share these folders, so check OpenCode's own list too.
+      assert.ok(covers(agent.project, key), `${key} is listed for OpenCode`);
+      assert.match(scan(top, env).setup[key] ?? "", /^[a-f0-9]{16}$/, `${key} is found`);
+    }
+    // Files that support a skill are not skills.
+    const support = `${skills}/release/references/policy.md`;
+    write(path.join(top, support), "synthetic");
+    assert.equal(support in scan(top, env).setup, false, `${support} is left out`);
+  }
+});
 
 test("agent files explain what is wrong with them", () => {
   const good = { name: "Example", docs: "https://example.com/docs", project: ["EXAMPLE.md"] };
