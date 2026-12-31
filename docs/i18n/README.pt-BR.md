@@ -34,19 +34,17 @@ Em qualquer projeto Git, sem instalar nem salvar nada antes:
 npx rigdiff since "last week"
 ```
 
-```text
+```diff
   AGENTS.md  changed in 3f2a91c by Sam, 2026-12-20: docs: tidy up
-
 -   Run all tests before committing.
-
 +   Run tests when relevant.
 ```
 
 Isso lê o histórico do seu Git. Para cobrir também a sua pasta pessoal e arquivos fora do Git, salve um dia bom:
 
 ```sh
-npx rigdiff snapshot --name good   # em um dia em que o agente se comporta
-npx rigdiff compare good           # em um dia em que ele não se comporta
+npx rigdiff snapshot --name good   # on a day the agent behaves
+npx rigdiff compare good           # on a day it doesn't
 ```
 
 Para manter a ferramenta instalada, rode `npm install -g rigdiff`. Aí o comando vira só `rigdiff`. Você precisa do Git e do Node.js 22.18 ou mais novo, no macOS ou no Linux.
@@ -98,8 +96,8 @@ Hooks opcionais ligam as sessões do Claude Code e do Codex aos commits que elas
 
 ```sh
 npm install -g rigdiff
-rigdiff init --agent claude          # prévia
-rigdiff init --agent claude --write  # instalar
+rigdiff init --agent claude          # preview
+rigdiff init --agent claude --write  # install
 rigdiff changes
 ```
 
@@ -110,9 +108,9 @@ rigdiff changes
 Uma chamada responde "o que mudou na minha configuração?" sem carregar transcrições:
 
 ```sh
-npx -y rigdiff since "last week" --json   # a partir do Git, sem precisar salvar nada
-npx -y rigdiff compare good --json        # impressões digitais e nomes de campos, sem texto de arquivo
-npx -y rigdiff compare good               # o mesmo, com as linhas alteradas
+npx -y rigdiff since "last week" --json   # from Git, nothing saved needed
+npx -y rigdiff compare good --json        # fingerprints and field names, no file text
+npx -y rigdiff compare good               # the same, with changed lines
 ```
 
 [Formato JSON e guia de integração](../AGENTS.md)
