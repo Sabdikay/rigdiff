@@ -1,0 +1,88 @@
+{
+  "name": "Devin Desktop (Windsurf)",
+  "docs": "https://docs.devin.ai/desktop/devin-local/customizations",
+  "project": [
+    "AGENTS.md",
+    "**/AGENTS.md",
+    "AGENTS.local.md",
+    "**/AGENTS.local.md",
+    "AGENT.md",
+    "**/AGENT.md",
+    "CLAUDE.md",
+    "**/CLAUDE.md",
+    ".windsurfrules",
+    "**/.windsurfrules",
+    ".devin/rules/*.md",
+    "**/.devin/rules/*.md",
+    ".devin/global_rules.md",
+    "**/.devin/global_rules.md",
+    ".windsurf/rules/*.md",
+    "**/.windsurf/rules/*.md",
+    ".windsurf/global_rules.md",
+    "**/.windsurf/global_rules.md",
+    ".devin/skills/**/SKILL.md",
+    "**/.devin/skills/**/SKILL.md",
+    ".windsurf/skills/**/SKILL.md",
+    "**/.windsurf/skills/**/SKILL.md",
+    ".agents/skills/**/SKILL.md",
+    "**/.agents/skills/**/SKILL.md",
+    ".devin/agents/*.md",
+    "**/.devin/agents/*.md",
+    ".devin/agents/*/AGENT.md",
+    "**/.devin/agents/*/AGENT.md",
+    ".agents/agents/*.md",
+    "**/.agents/agents/*.md",
+    ".agents/agents/*/AGENT.md",
+    "**/.agents/agents/*/AGENT.md",
+    ".windsurf/workflows/*.md",
+    "**/.windsurf/workflows/*.md",
+    ".devin/config.json",
+    "**/.devin/config.json",
+    ".devin/config.local.json",
+    "**/.devin/config.local.json",
+    ".devin/hooks.v1.json",
+    "**/.devin/hooks.v1.json",
+    ".devin/mcp_config.json",
+    "**/.devin/mcp_config.json",
+    ".devin/mcp_config.local.json",
+    "**/.devin/mcp_config.local.json",
+    ".devinignore",
+    ".codeiumignore"
+  ],
+  "home": [
+    {
+      "dir": ".config/devin",
+      "files": [
+        "AGENTS.md",
+        "AGENT.md",
+        "AGENTS.local.md",
+        "skills/**/SKILL.md",
+        "agents/*.md",
+        "agents/*/AGENT.md",
+        "config.json",
+        "mcp_config.json"
+      ]
+    },
+    {
+      "dir": ".devin",
+      "files": [
+        "rules/*.md",
+        "global_rules.md"
+      ]
+    },
+    {
+      "dir": ".agents",
+      "files": [
+        "skills/**/SKILL.md"
+      ]
+    },
+    {
+      "dir": ".codeium/windsurf",
+      "files": [
+        "skills/**/SKILL.md",
+        "global_workflows/*.md",
+        "mcp_config.json"
+      ]
+    }
+  ]
+}
