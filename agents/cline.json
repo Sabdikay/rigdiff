@@ -1,0 +1,66 @@
+{
+  "name": "Cline",
+  "docs": "https://docs.cline.bot/getting-started/config",
+  "project": [
+    "AGENTS.md",
+    ".clinerules/*.md",
+    ".cline/rules/*.md",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules/workflows/*.md",
+    ".cline/workflows/*.md",
+    ".cline/skills/**/SKILL.md",
+    ".clinerules/skills/**/SKILL.md",
+    ".claude/skills/**/SKILL.md",
+    ".agents/skills/**/SKILL.md",
+    ".cline/agents/*.yml",
+    ".cline/agents/*.yaml",
+    ".cline/plugins/*.ts",
+    ".cline/plugins/*.js",
+    ".cline/plugins/*/package.json",
+    ".cline/hooks/PreToolUse*",
+    ".cline/hooks/PostToolUse*",
+    ".cline/hooks/UserPromptSubmit*",
+    ".cline/hooks/PreCompact*",
+    ".cline/hooks/Task*",
+    ".cline/hooks/SessionShutdown*",
+    ".clinerules/hooks/PreToolUse*",
+    ".clinerules/hooks/PostToolUse*",
+    ".clinerules/hooks/UserPromptSubmit*",
+    ".clinerules/hooks/PreCompact*",
+    ".clinerules/hooks/Task*",
+    ".clinerules/hooks/SessionShutdown*",
+    ".clineignore"
+  ],
+  "home": [
+    {
+      "dir": ".cline",
+      "env": "CLINE_DIR",
+      "files": [
+        "rules/*.md",
+        "workflows/*.md",
+        "skills/**/SKILL.md",
+        "agents/*.yml",
+        "agents/*.yaml",
+        "plugins/*.ts",
+        "plugins/*.js",
+        "plugins/*/package.json",
+        "hooks/PreToolUse*",
+        "hooks/PostToolUse*",
+        "hooks/UserPromptSubmit*",
+        "hooks/PreCompact*",
+        "hooks/Task*",
+        "hooks/SessionShutdown*",
+        "data/settings/global-settings.json",
+        "data/settings/cline_mcp_settings.json"
+      ]
+    },
+    {
+      "dir": ".agents",
+      "files": [
+        "AGENTS.md",
+        "skills/**/SKILL.md"
+      ]
+    }
+  ]
+}
