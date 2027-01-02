@@ -1,0 +1,15 @@
+{
+  "name": "Qwen Code",
+  "docs": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/",
+  "project": [
+    "QWEN.md",
+    "**/QWEN.md",
+    ".qwen/settings.json"
+  ],
+  "home": [
+    {
+      "dir": ".qwen",
+      "files": ["QWEN.md", "settings.json"]
+    }
+  ]
+}
