@@ -36,6 +36,9 @@ You need Git and Node.js 22.18+. You don't need an account with the vendor, and 
 | `**/YOURAGENT.md` | That name in the root or any folder, except ignored ones |
 | `.youragent/rules/**/*.md` | Every `.md` file anywhere below `.youragent/rules` |
 | `.youragent/*.toml` | `.toml` files directly in `.youragent` |
+| `.youragent/hooks/{Before,After}{,.sh,.ps1}` | Those exact six names, including extensionless files (up to two final-filename alternative groups, maximum 256 combinations; no wildcards) |
+
+Finite filename alternatives list literal names without case folding or trimming. Use the vendor's documented canonical spelling; noncanonical case or whitespace aliases are not explicitly represented. Existing literal paths and wildcards are unchanged. Missing alternatives are represented by the watch expression, not individual null entries.
 
 ## What belongs here
 

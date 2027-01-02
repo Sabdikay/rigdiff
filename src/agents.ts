@@ -22,8 +22,43 @@ const FOLDER = new URL("../agents/", import.meta.url);
 // Fingerprints are stored, so never watch a file whose only job is to hold a credential.
 const SECRET = /(^|\/)(\.env[^/]*|\.ssh|\.aws|\.gnupg|\.netrc|[^/]*(auth|credential|secret|token)[^/]*\.(json|toml|ya?ml|txt)|[^/]*\.(pem|key))(\/|$)/i;
 
+/** Finite literal filename alternatives; never a Git glob. */
+export function expandFileAlternatives(value: string): string[] | undefined {
+  if (!/[{}]/.test(value)) return;
+  const slash = value.lastIndexOf("/");
+  const prefix = value.slice(0, slash + 1);
+  const name = value.slice(slash + 1);
+  const invalid = () => new Error(`"${value}" needs bounded literal alternatives in the final filename only`);
+  if (value.length > 4096 || /[{}]/.test(prefix) || value.includes("*")) throw invalid();
+  const parts = name.split(/(\{[^{}]*\})/);
+  let variants = [prefix];
+  let groups = 0;
+  for (const part of parts) {
+    if (!part.startsWith("{")) {
+      if (/[{}]/.test(part)) throw invalid();
+      variants = variants.map((variant) => variant + part);
+      continue;
+    }
+    if (!part.endsWith("}") || ++groups > 2) throw invalid();
+    const choices = part.slice(1, -1).split(",");
+    if (choices.length < 2 || choices.some((choice) => !/^[\w.@ -]*$/.test(choice)) ||
+      new Set(choices).size !== choices.length || variants.length * choices.length > 256) throw invalid();
+    variants = variants.flatMap((variant) => choices.map((choice) => variant + choice));
+  }
+  if (!groups || new Set(variants).size !== variants.length) throw invalid();
+  // The same helper also resolves persisted watched entries. Validate every
+  // resulting literal, allowing only the display prefix used for home paths.
+  for (const literal of variants) checkPattern(literal.startsWith("~/") ? literal.slice(2) : literal);
+  return variants;
+}
+
 function checkPattern(value: unknown): string {
   if (typeof value !== "string" || !value) throw new Error("every file must be a non-empty string");
+  const alternatives = expandFileAlternatives(value);
+  if (alternatives) {
+    for (const literal of alternatives) checkPattern(literal);
+    return value;
+  }
   const parts = value.split("/");
   const last = parts.at(-1) ?? "";
   if (!/^[\w.@ *-]+(\/[\w.@ *-]+)*$/.test(value) || parts.includes("..") || parts.includes(".")) {
@@ -47,7 +82,7 @@ function checkHome(value: unknown): HomeFolder {
   if (!home) throw new Error('every entry in "home" must be an object with "dir" and "files"');
   checkFields(home, ["dir", "env", "files"]);
   const dir = checkPattern(home.dir);
-  if (!dir.startsWith(".") || dir.includes("*")) throw new Error(`home folder "${dir}" must start with a dot, such as ".cursor"`);
+  if (!dir.startsWith(".") || /[*{}]/.test(dir)) throw new Error(`home folder "${dir}" must start with a dot, such as ".cursor"`);
   if (home.env !== undefined && (typeof home.env !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(home.env))) {
     throw new Error('"env" must be the name of an environment variable');
   }

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { loadAgents } from "./agents.ts";
+import { expandFileAlternatives, loadAgents } from "./agents.ts";
 import { editedBy } from "./format.ts";
 import { lastEdit, UNKNOWN, type Edit, type Ledger } from "./ledger.ts";
 import { renderLines } from "./lines.ts";
@@ -58,7 +58,10 @@ function blob(sha: string, file: string, top: string): Buffer | undefined {
 
 /** Setup files that differ between a commit and the working tree. Git decides, so its line-ending rules apply. */
 function changedSince(sha: string, patterns: string[], setup: Record<string, string | null>, top: string): Change[] {
-  const paths = patterns.map((pattern) => ":(top,glob)" + pattern);
+  const paths = patterns.flatMap((pattern) => {
+    const alternatives = expandFileAlternatives(pattern);
+    return alternatives ? alternatives.map((file) => ":(top,literal)" + file) : [":(top,glob)" + pattern];
+  });
   const diff = (from: string, ...format: string[]) => tryGit(
     ["--no-optional-locks", "diff", ...format, "-z", "--no-renames", "--no-ext-diff", "--no-relative", "--ignore-submodules", from, "--", ...paths], top);
   const raw = diff(sha, "--raw");

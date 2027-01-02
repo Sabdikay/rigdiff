@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadAgents } from "./agents.ts";
+import { expandFileAlternatives, loadAgents, type Agent } from "./agents.ts";
 import type { AgentName, SetupHashes } from "./types.ts";
 import { shortHash, tryGit, unique } from "./util.ts";
 
@@ -66,9 +66,8 @@ function readSetup(file: string): Buffer | null | "unknown" {
 }
 
 /** Folders rigdiff watches: the repository, then each agent's folder in the home directory. */
-function roots(top: string, env: NodeJS.ProcessEnv): { base: string; prefix: string; patterns: string[] }[] {
+function roots(top: string, env: NodeJS.ProcessEnv, agents: readonly Agent[] = loadAgents()): { base: string; prefix: string; patterns: string[] }[] {
   const home = env.HOME || os.homedir();
-  const agents = loadAgents();
   return [
     { base: top, prefix: "", patterns: unique(agents.flatMap((agent) => agent.project)) },
     ...agents.flatMap((agent) => agent.home.map(({ dir, env: name, files }) => ({
@@ -77,7 +76,7 @@ function roots(top: string, env: NodeJS.ProcessEnv): { base: string; prefix: str
   ];
 }
 
-const isPattern = (value: string): boolean => value.includes("*");
+const isPattern = (value: string): boolean => /[*{}]/.test(value);
 
 /** Main instructions, then dot folders, then settings. Project files come before home files. */
 export function byKey(a: string, b: string): number {
@@ -91,8 +90,8 @@ export function isInstruction(key: string): boolean {
 }
 
 /** Files watched by exact name, so their absence is always reported. */
-export function setupKeys(): string[] {
-  const keys = roots("", {}).flatMap(({ prefix, patterns }) => patterns.filter((p) => !isPattern(p)).map((p) => prefix + p));
+export function setupKeys(agents: readonly Agent[] = loadAgents()): string[] {
+  const keys = roots("", {}, agents).flatMap(({ prefix, patterns }) => patterns.filter((p) => !isPattern(p)).map((p) => prefix + p));
   return unique(keys).sort(byKey);
 }
 
@@ -109,9 +108,24 @@ function matcher(pattern: string): RegExp {
   return regex;
 }
 
+const literalAlternatives = new Map<string, ReadonlySet<string>>();
+
+function includesAlternative(pattern: string, key: string): boolean {
+  let names = literalAlternatives.get(pattern);
+  if (!names) {
+    // Snapshots and ledger rows can contain malformed watch expressions.
+    // Only validated literal names can establish a file's absence.
+    try { names = new Set(expandFileAlternatives(pattern)); }
+    catch { names = new Set(); }
+    literalAlternatives.set(pattern, names);
+  }
+  return names.has(key);
+}
+
 /** Whether a missing file is known to be absent, because something watched for it. */
 export function covers(watched: string[], key: string): boolean {
-  return watched.some((pattern) => pattern === key || (isPattern(pattern) && matcher(pattern).test(key)));
+  return watched.some((pattern) => /[{}]/.test(pattern) ? includesAlternative(pattern, key) :
+    pattern === key || (isPattern(pattern) && matcher(pattern).test(key)));
 }
 
 /** Git knows which nested files matter: tracked ones and new ones that are not ignored. */
@@ -161,10 +175,10 @@ export interface Setup {
 }
 
 /** Only confirmed absence uses null. Unavailable inputs cannot imply a deletion. */
-export function scan(top: string, env: NodeJS.ProcessEnv = process.env): Setup {
+export function scan(top: string, env: NodeJS.ProcessEnv = process.env, agents: readonly Agent[] = loadAgents()): Setup {
   const hashes = new Map<string, string | null>();
   const watched: string[] = [];
-  for (const { base, prefix, patterns } of roots(top, env)) {
+  for (const { base, prefix, patterns } of roots(top, env, agents)) {
     const add = (file: string, listed: boolean) => {
       const key = prefix + file;
       if (hashes.has(key)) return;
@@ -175,7 +189,12 @@ export function scan(top: string, env: NodeJS.ProcessEnv = process.env): Setup {
     const fromGit = patterns.filter((pattern) => pattern.startsWith("**/"));
     const listed = nested(base, fromGit);
     for (const pattern of patterns) {
-      if (!isPattern(pattern)) add(pattern, true);
+      const alternatives = expandFileAlternatives(pattern);
+      if (alternatives) {
+        // These are exact names, not a recursive directory walk. Known absence
+        // is represented by the compact watch pattern, not hundreds of nulls.
+        for (const file of alternatives) add(file, false);
+      } else if (!isPattern(pattern)) add(pattern, true);
       else {
         const files = fromGit.includes(pattern) ? listed?.filter((file) => matcher(pattern).test(file)) : walk(base, pattern);
         if (!files || files.length > MAX_FILES) {
